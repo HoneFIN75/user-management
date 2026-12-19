@@ -42,6 +42,20 @@ describe("getActor()", () => {
   });
 });
 
+describe("getActor() logs why a request was rejected", () => {
+  const run = async (ctx, e = env) => {
+    const reasons = [];
+    await getActor(ctx, e, (entry) => reasons.push(entry));
+    return reasons;
+  };
+  it("names the reason and the audience, never the email", async () => {
+    expect(await run({})).toEqual([{ event: "auth.rejected", reason: "no_access_context" }]);
+    expect(await run(fakeAccess(owner, "x"))).toEqual([{ event: "auth.rejected", reason: "audience_mismatch", aud: "x" }]);
+    expect(await run(fakeAccess({ name: "n" }))).toEqual([{ event: "auth.rejected", reason: "no_email" }]);
+    expect(await run(fakeAccess(owner))).toEqual([]);
+  });
+});
+
 describe("isOwner()", () => {
   it("matches OWNER_EMAILS case-insensitively, comma-separated", () => {
     const e = { OWNER_EMAILS: " A@x.fi , tuomo.rikman@gmail.com" };

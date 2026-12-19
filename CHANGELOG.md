@@ -9,6 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 ### Security
 - `ACCESS_AUD` is now required: a missing or different Access audience is rejected (fail closed).
 - Production and previews are behind the Cloudflare Access application `user-management`.
+- Rejected sign-ins are logged with the reason (`no_access_context`, `audience_mismatch`, `identity_error`, `no_email`) and the audience seen; emails are never logged.
 
 ## [0.1.0] – 2026-12-19
 
