@@ -1,7 +1,6 @@
 # user-management – Functional specification
 
-Status: **draft for review** (v0.1, 2026-12-19). Open questions are listed at the end; nothing
-marked *open* is implemented before it is decided.
+Status: **approved** (v0.2, 2026-12-19). Decisions D1–D6 are listed at the end.
 
 ## 1. Purpose
 
@@ -23,7 +22,7 @@ Cloudflare account (`*.rikman.workers.dev`).
 | Actor | How identified | Can do |
 |---|---|---|
 | **Owner** (Tuomo) | Email in the `OWNER_EMAILS` setting, signed in via Access | Everything: all apps, users, roles, groups; approves or rejects role proposals |
-| **App admin** | Has role `admin` in an app | Only for their own app(s): invite users, change roles, remove users, propose new roles. Cannot touch other apps, cannot approve roles, cannot give themselves rights elsewhere |
+| **App admin** | Has role `admin` in an app | Only for their own app(s): invite users, change roles (including making another user `admin`), remove users, propose new roles. Cannot remove the last `admin` of an app, cannot touch other apps, cannot approve roles, cannot give themselves rights elsewhere (D2) |
 | **Other apps** | Service binding (internal, not over the internet) | Ask a user's roles in that app; propose a new role |
 | Everyone else | – | Nothing; the whole app is behind Cloudflare Access |
 
@@ -38,7 +37,7 @@ Cloudflare account (`*.rikman.workers.dev`).
 ## 4. Roles
 
 - Every app gets three **default roles**: `viewer`, `editor`, `admin` (UI: *Katselija / Muokkaaja / Ylläpitäjä*).
-- A user has **one role per app** (see open question Q3).
+- A user has **one direct role per app** (D3). Groups can add roles (section 5).
 - **New roles** can be *proposed* by an app (via the API) or by an app admin (via the UI).
   A proposal must contain: key, name (fi + en), description (fi + en) and **rationale (why it is needed)**.
   Proposals missing any of these are rejected automatically with a clear error.
@@ -58,6 +57,8 @@ Cloudflare account (`*.rikman.workers.dev`).
 3. It shows a ready invitation message in the invitee's language (link to the app + how to sign in),
    with **Copy** and **Open in email** (`mailto:`) buttons. The admin sends it from their own email.
 4. On first successful sign-in to any app the status becomes `active`.
+5. Invitations not used within **30 days** are flagged as *expired* in the UI. Nothing is deleted
+   automatically; the owner or app admin decides (D4). No cron trigger is needed.
 
 ## 7. Cloudflare Access sync
 
@@ -86,7 +87,7 @@ Other Workers bind to user-management with a service binding (no public endpoint
 
 | Method | Returns |
 |---|---|
-| `getAccess(email, appSlug)` | `{ status, roles: ["editor", …] }` or `{ status: "none", roles: [] }` |
+| `getAccess(email, appSlug)` | `{ status, roles: ["editor", …], displayName, locale }` or `{ status: "none", roles: [] }` (D6) |
 | `proposeRole(appSlug, proposal)` | `{ id, status: "pending" }` or a validation error |
 
 Note: a *Preview* of another app always calls the **production** user-management
@@ -105,7 +106,11 @@ Examples: `user.invited`, `membership.changed`, `membership.removed`, `role.prop
 
 Stored: email, display name, language, status, timestamps, audit entries.
 Not stored: passwords, IP addresses, sign-in tokens.
-Data is in the EU (D1 `jurisdiction: eu`). Retention and deletion: see open question Q5.
+Data is in the EU (D1 `jurisdiction: eu`).
+
+**Deleting a user (D5):** the user and all memberships, group memberships and Access group entries
+are deleted permanently. Audit entries are kept, but the user's email in them (as actor or target)
+is replaced with `deleted-user-<id>`. The deletion itself is logged.
 
 ## 12. Non-functional
 
@@ -125,13 +130,13 @@ Data is in the EU (D1 `jurisdiction: eu`). Retention and deletion: see open ques
 7. Groups
 8. Design system / UI polish
 
-## 14. Open questions
+## 14. Decisions
 
-| # | Question | Proposal |
+| # | Topic | Decision (2026-12-19) |
 |---|---|---|
-| Q1 | Look: which theme? | Define a neutral **base theme** now (this is the first admin app) and save it as a design system for later apps |
-| Q2 | Can an app admin make another user `admin` of the same app? | Yes, but not remove the last admin; owner can always override |
-| Q3 | One role per user per app, or several? | One (simpler, enough for viewer/editor/admin); custom roles can be added later if needed |
-| Q4 | Do unused invitations expire? | Flag after 30 days in the UI; no automatic deletion (no cron needed) |
-| Q5 | Deleting a user (GDPR) | Hard delete user and memberships; audit entries keep the action but replace the email with `deleted-user-<id>` |
-| Q6 | Should apps get the user's display name from here? | Yes, `getAccess` also returns `displayName` and `locale` |
+| D1 | Look | A new neutral **base theme**, saved as a reusable design system for later apps |
+| D2 | App admins | An app admin can make another user `admin` of the same app; the last `admin` cannot be removed; the owner can always override |
+| D3 | Roles per app | One direct role per user per app |
+| D4 | Unused invitations | Flagged as expired after 30 days; no automatic deletion |
+| D5 | Deleting a user | Hard delete; audit entries anonymised to `deleted-user-<id>` |
+| D6 | User details for apps | `getAccess` also returns `displayName` and `locale` |

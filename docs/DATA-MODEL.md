@@ -1,4 +1,4 @@
-# user-management – Data model (draft)
+# user-management – Data model
 
 D1 (SQLite), databases `user-management-db` (production) and `user-management-db-preview` (previews),
 both `jurisdiction: eu`. Created through migrations only. Timestamps are ISO 8601 UTC text.
@@ -22,6 +22,7 @@ audit_log (append-only)
 | status | TEXT NOT NULL | `invited` \| `active` \| `disabled` |
 | created_at | TEXT NOT NULL | |
 | created_by | TEXT NOT NULL | actor email |
+| invited_at | TEXT | invitation is *expired* in the UI if `status = invited` and older than 30 days (D4) |
 | last_seen_at | TEXT | set when an app calls `getAccess` |
 
 ## apps
@@ -53,7 +54,7 @@ audit_log (append-only)
 ## memberships
 | Column | Type | Notes |
 |---|---|---|
-| user_id | INTEGER FK users | PK(user_id, app_id) – one role per app (Q3) |
+| user_id | INTEGER FK users | PK(user_id, app_id) – one direct role per app (D3) |
 | app_id | INTEGER FK apps | |
 | role_id | INTEGER FK roles | must be `approved` and belong to the same app |
 | granted_by | TEXT NOT NULL | |
