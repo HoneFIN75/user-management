@@ -50,6 +50,24 @@ describe("invite a user (owner)", () => {
     expect(page).toContain("ei ole vielä kytketty Cloudflare Accessiin");
   });
 
+  it("without Access the message has only the link; with Access it has the sign-in steps", async () => {
+    await invite({ email: "steps@example.org", name: "Steps", app: "invite-app" });
+    const user = await userByEmail("steps@example.org");
+    const text = async () => (await handle(get(`/users/${user.id}/invitation/invite-app`), env, owner)).text();
+    const open = await text();
+    expect(open).toContain("https://invite-app.rikman.workers.dev");
+    expect(open).not.toContain("kertakäyttöisen koodin");
+
+    await env.DB.prepare("UPDATE apps SET access_group_id = 'test-group' WHERE slug = 'invite-app'").run();
+    try {
+      const signIn = await text();
+      expect(signIn).toContain("kertakäyttöisen koodin");
+      expect(signIn).not.toContain("ei ole vielä kytketty");
+    } finally {
+      await env.DB.prepare("UPDATE apps SET access_group_id = NULL WHERE slug = 'invite-app'").run();
+    }
+  });
+
   it("an existing user is added to another app without changing their details", async () => {
     await invite({ email: "multi@example.org", name: "Original Name", locale: "en", app: "invite-app" });
     const res = await invite({ email: "multi@example.org", name: "Other Name", locale: "fi", app: "second-app", role: "admin" });

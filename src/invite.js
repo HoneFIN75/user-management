@@ -111,10 +111,15 @@ export async function getInvitation(db, userId, slug) {
   ).bind(userId, slug).first();
 }
 
-/** The ready message in the invitee's language (subject and body). */
+/**
+ * The ready message in the invitee's language (subject and body).
+ * Sign-in steps only when the app is linked to Cloudflare Access; otherwise just the link,
+ * because a public app (e.g. cf-test) opens without signing in.
+ */
 export function invitationText(inv, inviterName) {
   const p = { name: inv.display_name, app: inv.app_name, url: inv.url, email: inv.email, inviter: inviterName };
-  return { subject: t(inv.locale, "invite.message.subject", p), body: t(inv.locale, "invite.message.body", p) };
+  const bodyKey = inv.access_group_id ? "invite.message.body" : "invite.message.bodyNoSignIn";
+  return { subject: t(inv.locale, "invite.message.subject", p), body: t(inv.locale, bodyKey, p) };
 }
 
 export function invitationPage({ locale, env, inv, inviterName }) {

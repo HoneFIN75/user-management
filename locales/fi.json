@@ -92,7 +92,7 @@
   "invite.error.role": "Valitse sovelluksen hyväksytty rooli.",
   "invite.error.member": "Käyttäjällä on jo rooli tässä sovelluksessa. Vaihda roolia käyttäjän sivulla.",
   "invite.openUser": "Avaa käyttäjän sivu",
-  "invite.accessWarning": "Sovellusta ei ole vielä kytketty Cloudflare Accessiin. Jos sovellus vaatii kirjautumisen, kutsuttu pääsee sisään vasta kytkennän jälkeen.",
+  "invite.accessWarning": "Sovellusta ei ole vielä kytketty Cloudflare Accessiin, joten viestissä on vain linkki eikä kirjautumisohjeita. Julkinen sovellus aukeaa ilman kirjautumista. Jos sovellus vaatii kirjautumisen, kutsuttu pääsee sisään vasta kytkennän jälkeen.",
   "invite.ready.title": "Kutsu valmis",
   "invite.ready.intro": "Lähetä viesti osoitteeseen {email} omasta sähköpostistasi. Viesti on kutsutun kielellä ({language}).",
   "invite.ready.subject": "Aihe",
@@ -135,5 +135,6 @@
   "audit.action.membership.added": "Lisättiin sovellukseen",
   "audit.action.membership.changed": "Rooli vaihdettiin",
   "audit.action.membership.removed": "Poistettiin sovelluksesta",
-  "audit.action.user.deleted": "Käyttäjä poistettiin"
+  "audit.action.user.deleted": "Käyttäjä poistettiin",
+  "invite.message.bodyNoSignIn": "Hei {name},\n\n{inviter} on kutsunut sinut käyttämään sovellusta {app}.\n\nAvaa sovellus osoitteessa {url}\n\nTerveisin\n{inviter}"
 }
