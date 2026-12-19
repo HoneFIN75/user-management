@@ -1,0 +1,15 @@
+# Changelog
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [SemVer](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] – 2026-12-19
+
+### Added
+- Specification (`docs/SPEC.md`) with decisions D1–D6 and data model (`docs/DATA-MODEL.md`).
+- Skeleton from the cf-test template: Workers + D1 config with separate preview database, CI, Dependabot.
+- Sign-in through Cloudflare Access (`src/auth.js`, fail closed, optional audience check) and owner check (`OWNER_EMAILS`).
+- Overview page with the Rikman Base look, Finnish/English UI and language switch.
+- Migration `0001_initial_schema.sql`: users, apps, roles, memberships, groups, group members, group grants, audit log.
+- 19 tests: identity, owner check, 401/403/404, schema, i18n.

@@ -1,0 +1,41 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Worker name = URL https://user-management.rikman.workers.dev
+  "name": "user-management",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-17",
+  "workers_dev": true,
+  "preview_urls": true,
+  "upload_source_maps": true,
+  "observability": { "enabled": true },
+
+  // PRODUCTION: main branch
+  "vars": {
+    "ENVIRONMENT": "production",
+    // Comma-separated owner emails (not a secret). Owners can manage everything.
+    "OWNER_EMAILS": "tuomo.rikman@gmail.com"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "user-management-db",
+      "database_id": "c4d98447-54f8-4e34-a559-f686749da2df",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  // PREVIEW: all other branches. Separate database so testing never touches production data.
+  "previews": {
+    "vars": {
+      "ENVIRONMENT": "preview",
+      "OWNER_EMAILS": "tuomo.rikman@gmail.com"
+    },
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "user-management-db-preview",
+        "database_id": "5551c969-5e39-4ee4-a3e0-0adb07a9c878"
+      }
+    ]
+  }
+}
