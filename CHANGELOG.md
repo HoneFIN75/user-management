@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [0.3.1] – 2026-12-19
+
+### Fixed
+- The invitation message gave sign-in steps (one-time code) even for apps not linked to Cloudflare Access,
+  such as the public cf-test, which opens without signing in. Now the message has the sign-in steps only
+  when the app is linked to Access; otherwise just the link. The warning on the invitation page says so.
+
 ## [0.3.0] – 2026-12-19
 
 ### Added
