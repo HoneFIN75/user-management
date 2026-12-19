@@ -4,6 +4,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [0.6.0] – 2026-12-19
+
+### Added
+- **App admins** (SPEC §2): a user with the role *admin* in an app can use user-management for their
+  own apps only: overview, apps, users, invitations (also as admin, D2), role changes, removals and
+  the audit log, all limited to those apps. Registering apps, linking to Access, deleting users and
+  the seat counter stay owner only.
+- **Last admin rule (D2):** an app admin cannot remove the last admin of an app or give them another
+  role; the owner can override.
+- The Access group `app:user-management` now holds the owners and every app admin (not disabled) and
+  is kept in sync when someone gains or loses the admin role, so app admins can pass Access.
+  Nobody is invited to user-management directly.
+
+### Security
+- Every list and page is filtered by scope in SQL (`json_each` over the admin's app ids);
+  other apps' users, roles and audit entries are not shown (404, not 403, so nothing is revealed).
+- 16 new tests for the SPEC §2 rules including the denied cases. Break-tested 11 rules: apps list,
+  role change, invitation, users list, user page and audit scope; last admin; only admins get in;
+  delete owner only; the user-management group sync; no invitations to user-management.
+
+### To do once
+- Add the group `app:user-management` to the user-management Access policy (next to *Ylläpitäjät*).
+
 ## [0.5.0] – 2026-12-19
 
 ### Added

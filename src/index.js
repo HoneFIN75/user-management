@@ -3,14 +3,15 @@
 // Specification: docs/SPEC.md. Security principles: SECURITY.md.
 
 import { appDetailPage, appsPage, getApp, isValidSlug, listApps, registerApp, validateApp } from "./apps.js";
-import { getActor, isOwner } from "./auth.js";
+import { getActor } from "./auth.js";
+import { getScope, inScope, SELF_APP } from "./scope.js";
 import { isSameOrigin, readForm } from "./forms.js";
 import { isSupported, langCookie, resolveLocale, t } from "./i18n.js";
 import { escapeHtml, forbiddenPage, html, json, messagePage, redirect, shell, tr } from "./layout.js";
 import { CSS } from "./styles.js";
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { getAccessFor } from "./access-api.js";
-import { listUsers, readFilters, usersPage } from "./users.js";
+import { countUsers, listUsers, readFilters, usersPage } from "./users.js";
 import { auditPage, auditTable, listAudit, readAuditFilters } from "./audit.js";
 import { AccessSyncError, linkApp, ownerEmails } from "./access-sync.js";
 import { auditStmt, parseId } from "./db.js";
@@ -50,22 +51,24 @@ async function accessFailed({ env, locale, actor, operation, app, err, current }
   return html(messagePage({ locale, env, current, message: t(locale, "access.failed") }), 502);
 }
 
-async function overview({ locale, env, actor }) {
+async function overview({ locale, env, actor, scope }) {
   const s = tr(locale);
-  const [counts, latest, active] = await Promise.all([
-    env.DB.prepare("SELECT (SELECT count(*) FROM apps) AS apps, (SELECT count(*) FROM users) AS users").first(),
-    listAudit(env.DB, { limit: 5 }),
+  const [apps, users, latest, active] = await Promise.all([
+    listApps(env.DB, scope),
+    countUsers(env.DB, scope),
+    listAudit(env.DB, { limit: 5, scope }),
     env.DB.prepare("SELECT email FROM users WHERE status != 'disabled'").all(),
   ]);
+  const counts = { apps: apps.length, users };
   // Seats: every distinct person who can sign in — users (not disabled) and the owners.
   counts.seats = new Set([...active.results.map((r) => r.email), ...ownerEmails(env)]).size;
   return shell({
     locale, env, current: "/",
     content: `<h1>${s("overview.welcome", { name: actor.name || actor.email })}</h1>
-<p class="muted">${s("overview.signedInAs", { email: actor.email })} <span class="badge">${s("role.owner")}</span></p>
+<p class="muted">${s("overview.signedInAs", { email: actor.email })} <span class="badge">${s(scope.owner ? "role.owner" : "role.appAdmin")}</span></p>
 <div class="kpis"><a class="card kpi" href="/apps"><span class="kpi-value">${counts.apps}</span><span class="kpi-label">${s("overview.apps")}</span></a>
 <a class="card kpi" href="/users"><span class="kpi-value">${counts.users}</span><span class="kpi-label">${s("overview.users")}</span></a>
-<div class="card kpi${counts.seats >= SEAT_WARNING ? " kpi-warning" : ""}"><span class="kpi-value">${counts.seats} / ${SEAT_LIMIT}</span><span class="kpi-label">${s("overview.seats")}</span>${counts.seats >= SEAT_WARNING ? `<span class="kpi-note">${s("overview.seatsWarning")}</span>` : ""}</div></div>
+${scope.owner ? `<div class="card kpi${counts.seats >= SEAT_WARNING ? " kpi-warning" : ""}"><span class="kpi-value">${counts.seats} / ${SEAT_LIMIT}</span><span class="kpi-label">${s("overview.seats")}</span>${counts.seats >= SEAT_WARNING ? `<span class="kpi-note">${s("overview.seatsWarning")}</span>` : ""}</div>` : ""}</div>
 <h2>${s("overview.latest")}</h2>${auditTable(locale, latest)}<p><a href="/audit">${s("overview.allChanges")}</a></p>`,
   });
 }
@@ -82,7 +85,7 @@ async function postApp(request, env, actor, locale) {
   return redirect(`/apps/${values.slug}`);
 }
 
-async function postInvite(request, env, actor, locale, apps) {
+async function postInvite(request, env, actor, locale, apps, scope) {
   const form = await readForm(request);
   if (!form) return html(t(locale, "http.tooLarge"), 413);
   const { values, errors } = validateInvite(form);
@@ -91,11 +94,13 @@ async function postInvite(request, env, actor, locale, apps) {
   if (Object.keys(errors).length) return render(400);
   let result, userId;
   try {
-    ({ result, userId } = await inviteUser(env, env.DB, values, actor.email));
+    ({ result, userId } = await inviteUser(env, env.DB, values, actor.email, scope));
   } catch (err) {
     if (err instanceof AccessSyncError) return accessFailed({ env, locale, actor, operation: "invite", app: values.app, err, current: "/users" });
     throw err;
   }
+  if (result === "forbidden") return render(403, tr(locale)("invite.error.notYourApp"));
+  if (result === "self-app") return render(400, tr(locale)("invite.error.selfApp"));
   if (result === "no-app") return render(400, tr(locale)("invite.error.app"));
   if (result === "no-role") return render(400, tr(locale)("invite.error.role"));
   if (result === "member") {
@@ -130,9 +135,11 @@ export async function handle(request, env, actor) {
     });
   }
 
-  // Everything else: signed in, and allowed. Unknown paths are hidden from non-owners.
+  // Everything else: signed in, and the owner or an app admin (SPEC §2). Unknown paths stay hidden.
   if (!actor) return html(t(locale, "http.unauthorized"), 401);
-  if (!isOwner(actor, env)) return html(forbiddenPage(locale), 403);
+  const scope = await getScope(env, actor);
+  if (!scope) return html(forbiddenPage(locale), 403);
+  const ownerOnly = () => html(messagePage({ locale, env, current: "/", message: t(locale, "http.ownerOnly") }), 403);
 
   // Language switch works on every page: set the cookie and come back without ?lang.
   const lang = url.searchParams.get("lang");
@@ -144,15 +151,16 @@ export async function handle(request, env, actor) {
 
   if (method === "POST" && !isSameOrigin(request)) return html(t(locale, "http.badOrigin"), 403);
 
-  if (pathname === "/" && isGet) return html(await overview({ locale, env, actor }));
+  if (pathname === "/" && isGet) return html(await overview({ locale, env, actor, scope }));
 
   if (pathname === "/apps") {
-    if (isGet) return html(appsPage({ locale, env, apps: await listApps(env.DB) }));
-    if (method === "POST") return postApp(request, env, actor, locale);
+    if (isGet) return html(appsPage({ locale, env, apps: await listApps(env.DB, scope), owner: scope.owner }));
+    if (method === "POST") return scope.owner ? postApp(request, env, actor, locale) : ownerOnly();
   }
 
   const linkMatch = pathname.match(/^\/apps\/([a-z0-9-]{1,63})\/access$/);
   if (linkMatch && method === "POST") {
+    if (!scope.owner) return ownerOnly();
     const slug = linkMatch[1];
     let result;
     try {
@@ -174,18 +182,21 @@ export async function handle(request, env, actor) {
     let slug = "";
     try { slug = decodeURIComponent(appMatch[1]); } catch { /* malformed escape → not found */ }
     const detail = isValidSlug(slug) ? await getApp(env.DB, slug) : null;
-    if (detail) return html(appDetailPage({ locale, env, detail, done: url.searchParams.get("done") }));
+    if (detail && inScope(scope, detail.app.id)) {
+      return html(appDetailPage({ locale, env, detail, done: url.searchParams.get("done"), owner: scope.owner }));
+    }
     return html(messagePage({ locale, env, current: "/apps", message: t(locale, "http.notFound") }), 404);
   }
 
   if (pathname === "/users/invite") {
-    const apps = await listApps(env.DB);
+    // Nobody is invited to user-management itself: app admins get access automatically.
+    const apps = (await listApps(env.DB, scope)).filter((a) => a.slug !== SELF_APP);
     if (isGet) {
       const q = url.searchParams;
       const values = { app: q.get("app") ?? "", email: q.get("email") ?? "", name: q.get("name") ?? "" };
       return html(inviteFormPage({ locale, env, apps, values }));
     }
-    if (method === "POST") return postInvite(request, env, actor, locale, apps);
+    if (method === "POST") return postInvite(request, env, actor, locale, apps, scope);
   }
 
   const userMatch = pathname.match(/^\/users\/([^/]+)(?:\/(.+))?$/);
@@ -196,15 +207,16 @@ export async function handle(request, env, actor) {
     if (!userId) return notFound();
 
     if (rest === "" && isGet) {
-      const detail = await getUserDetail(env.DB, userId);
-      return detail ? html(userPage({ locale, env, detail, done: url.searchParams.get("done") })) : notFound();
+      const detail = await getUserDetail(env.DB, userId, scope);
+      return detail ? html(userPage({ locale, env, detail, done: url.searchParams.get("done"), owner: scope.owner })) : notFound();
     }
     const inv = rest.match(/^invitation\/([a-z0-9-]{1,63})$/);
     if (inv && isGet) {
       const invitation = await getInvitation(env.DB, userId, inv[1]);
-      return invitation ? html(invitationPage({ locale, env, inv: invitation, inviterName: actor.name || actor.email })) : notFound();
+      return invitation && inScope(scope, invitation.app_id) ? html(invitationPage({ locale, env, inv: invitation, inviterName: actor.name || actor.email })) : notFound();
     }
     if (rest === "delete") {
+      if (!scope.owner) return ownerOnly(); // deleting a user affects every app
       const detail = await getUserDetail(env.DB, userId);
       if (!detail) return notFound();
       if (isGet) return html(deleteConfirmPage({ locale, env, user: detail.user, memberships: detail.memberships.length }));
@@ -218,26 +230,36 @@ export async function handle(request, env, actor) {
         return redirect("/users?done=deleted");
       }
     }
+    const lastAdmin = async () =>
+      html(userPage({ locale, env, detail: await getUserDetail(env.DB, userId, scope), error: "user.error.lastAdmin", owner: scope.owner }), 409);
     const appAction = rest.match(/^apps\/([a-z0-9-]{1,63})\/(role|remove)$/);
     if (appAction && method === "POST") {
       const [, slug, action] = appAction;
       if (action === "remove") {
         let result;
         try {
-          result = await removeMembership(env, env.DB, userId, slug, actor.email);
+          result = await removeMembership(env, env.DB, userId, slug, actor.email, scope);
         } catch (err) {
           if (err instanceof AccessSyncError) return accessFailed({ env, locale, actor, operation: "remove", app: slug, err, current: "/users" });
           throw err;
         }
+        if (result === "last-admin") return lastAdmin();
         return result === "removed" ? redirect(`/users/${userId}?done=removed`) : notFound();
       }
       const form = await readForm(request);
       if (!form) return html(t(locale, "http.tooLarge"), 413);
-      const result = await changeRole(env.DB, userId, slug, String(form.get("role") ?? ""), actor.email);
+      let result;
+      try {
+        result = await changeRole(env, env.DB, userId, slug, String(form.get("role") ?? ""), actor.email, scope);
+      } catch (err) {
+        if (err instanceof AccessSyncError) return accessFailed({ env, locale, actor, operation: "role", app: slug, err, current: "/users" });
+        throw err;
+      }
       if (result === "not-member") return notFound();
+      if (result === "last-admin") return lastAdmin();
       if (result === "no-role") {
-        const detail = await getUserDetail(env.DB, userId);
-        return html(userPage({ locale, env, detail, error: "user.error.role" }), 400);
+        const detail = await getUserDetail(env.DB, userId, scope);
+        return html(userPage({ locale, env, detail, error: "user.error.role", owner: scope.owner }), 400);
       }
       return redirect(`/users/${userId}${result === "changed" ? "?done=role" : ""}`);
     }
@@ -246,16 +268,16 @@ export async function handle(request, env, actor) {
 
   if (pathname === "/audit" && isGet) {
     const filters = readAuditFilters(url.searchParams);
-    const [entries, apps] = await Promise.all([listAudit(env.DB, filters), listApps(env.DB)]);
+    const [entries, apps] = await Promise.all([listAudit(env.DB, { ...filters, scope }), listApps(env.DB, scope)]);
     return html(auditPage({ locale, env, entries, filters, apps }));
   }
 
   if (pathname === "/users" && isGet) {
     const filters = readFilters(url.searchParams);
     const [users, apps, total] = await Promise.all([
-      listUsers(env.DB, filters),
-      listApps(env.DB),
-      env.DB.prepare("SELECT count(*) AS n FROM users").first("n"),
+      listUsers(env.DB, filters, scope),
+      listApps(env.DB, scope),
+      countUsers(env.DB, scope),
     ]);
     return html(usersPage({ locale, env, users, filters, apps, total, done: url.searchParams.get("done") }));
   }

@@ -1,27 +1,33 @@
 // User page: details, apps and roles, history; change role, remove from app, delete (D5). Owner only for now.
 
-import { syncThenWrite } from "./access-sync.js";
+import { selfAppChange, syncThenWrite } from "./access-sync.js";
+import { inScope, scopeParam } from "./scope.js";
 import { auditStmt, nowIso } from "./db.js";
 import { formatDateTime, t } from "./i18n.js";
 import { escapeHtml, shell, tr } from "./layout.js";
 import { auditTable, listAudit } from "./audit.js";
 
-export async function getUserDetail(db, id) {
+/** The user as seen within scope: an app admin sees only users and roles of their own apps. */
+export async function getUserDetail(db, id, scope = { owner: true }) {
   const user = await db.prepare("SELECT * FROM users WHERE id = ?").bind(id).first();
   if (!user) return null;
+  const sp = scopeParam(scope);
   const [memberships, roles] = await db.batch([
     db.prepare(
       `SELECT a.slug, a.name, r.key, r.name_fi, r.name_en, m.granted_at, m.granted_by
          FROM memberships m JOIN apps a ON a.id = m.app_id JOIN roles r ON r.id = m.role_id
-        WHERE m.user_id = ? ORDER BY a.name COLLATE NOCASE`,
-    ).bind(id),
+        WHERE m.user_id = ?1 AND (?2 IS NULL OR a.id IN (SELECT value FROM json_each(?2)))
+        ORDER BY a.name COLLATE NOCASE`,
+    ).bind(id, sp),
     db.prepare(
       `SELECT a.slug, r.key, r.name_fi, r.name_en FROM roles r JOIN apps a ON a.id = r.app_id
-        WHERE r.status = 'approved' AND a.id IN (SELECT app_id FROM memberships WHERE user_id = ?)
+        WHERE r.status = 'approved' AND a.id IN (SELECT app_id FROM memberships WHERE user_id = ?1)
+          AND (?2 IS NULL OR a.id IN (SELECT value FROM json_each(?2)))
         ORDER BY r.is_default DESC, r.id`,
-    ).bind(id),
+    ).bind(id, sp),
   ]);
-  const history = await listAudit(db, { userId: id, limit: 50 });
+  if (!scope.owner && !memberships.results.length) return null; // not a user of the admin's apps
+  const history = await listAudit(db, { userId: id, limit: 50, scope });
   return { user, memberships: memberships.results, roles: roles.results, history };
 }
 
@@ -33,29 +39,51 @@ async function findMembership(db, userId, slug) {
   ).bind(userId, slug).first();
 }
 
-/** Returns "changed" | "same" | "not-member" | "no-role". */
-export async function changeRole(db, userId, slug, roleKey, actorEmail) {
+/** Direct admins of the app among users who are not disabled. */
+async function adminCount(db, appId) {
+  return db.prepare(
+    `SELECT count(*) AS n FROM memberships m JOIN users u ON u.id = m.user_id JOIN roles r ON r.id = m.role_id
+      WHERE m.app_id = ? AND r.key = 'admin' AND u.status != 'disabled'`,
+  ).bind(appId).first("n");
+}
+
+/** D2: an app admin cannot take away the last admin of an app; the owner can always override. */
+async function isLastAdmin(db, m, scope) {
+  return !scope.owner && m.key === "admin" && (await adminCount(db, m.app_id)) <= 1;
+}
+
+const appOf = (m) => ({ id: m.app_id, slug: m.slug, access_group_id: m.access_group_id });
+
+/** Returns "changed" | "same" | "not-member" | "no-role" | "last-admin". */
+export async function changeRole(env, db, userId, slug, roleKey, actorEmail, scope = { owner: true }) {
   const m = await findMembership(db, userId, slug);
-  if (!m) return "not-member";
+  if (!m || !inScope(scope, m.app_id)) return "not-member";
   const role = await db.prepare("SELECT id FROM roles WHERE app_id = ? AND key = ? AND status = 'approved'")
     .bind(m.app_id, roleKey).first();
   if (!role) return "no-role";
   if (m.key === roleKey) return "same";
+  if (roleKey !== "admin" && (await isLastAdmin(db, m, scope))) return "last-admin";
   const now = nowIso();
-  await db.batch([
+  // The app's own group holds everyone with any role, so only user-management's group can change.
+  const access = await selfAppChange(db, m.email, { willBeAdmin: roleKey === "admin", exceptAppId: m.app_id });
+  await syncThenWrite(env, db, access, () => db.batch([
     db.prepare("UPDATE memberships SET role_id = ?, granted_by = ?, granted_at = ? WHERE user_id = ? AND app_id = ?")
       .bind(role.id, actorEmail, now, userId, m.app_id),
     auditStmt(db, { at: now, actor: actorEmail, action: "membership.changed", targetType: "user", targetId: userId, appId: m.app_id, details: { app: slug, from: m.key, to: roleKey } }),
-  ]);
+  ]));
   return "changed";
 }
 
-/** Returns "removed" | "not-member". */
-export async function removeMembership(env, db, userId, slug, actorEmail) {
+/** Returns "removed" | "not-member" | "last-admin". */
+export async function removeMembership(env, db, userId, slug, actorEmail, scope = { owner: true }) {
   const m = await findMembership(db, userId, slug);
-  if (!m) return "not-member";
+  if (!m || !inScope(scope, m.app_id)) return "not-member";
+  if (await isLastAdmin(db, m, scope)) return "last-admin";
   const now = nowIso();
-  const access = m.access_group_id ? [{ app: { id: m.app_id, slug: m.slug, access_group_id: m.access_group_id }, remove: m.email }] : [];
+  const access = [
+    ...(m.access_group_id ? [{ app: appOf(m), remove: m.email }] : []),
+    ...(await selfAppChange(db, m.email, { willBeAdmin: false, exceptAppId: m.app_id })),
+  ];
   await syncThenWrite(env, db, access, () => db.batch([
     db.prepare("DELETE FROM memberships WHERE user_id = ? AND app_id = ?").bind(userId, m.app_id),
     auditStmt(db, { at: now, actor: actorEmail, action: "membership.removed", targetType: "user", targetId: userId, appId: m.app_id, details: { app: slug, role: m.key } }),
@@ -76,7 +104,11 @@ export async function deleteUser(env, db, userId, actorEmail) {
     `SELECT a.id, a.slug, a.access_group_id FROM memberships m JOIN apps a ON a.id = m.app_id
       WHERE m.user_id = ? AND a.access_group_id IS NOT NULL ORDER BY a.id`,
   ).bind(userId).all();
-  await syncThenWrite(env, db, linked.map((app) => ({ app, remove: user.email })), () => db.batch([
+  const access = [
+    ...linked.map((app) => ({ app, remove: user.email })),
+    ...(await selfAppChange(db, user.email, { willBeAdmin: false, allApps: true })),
+  ];
+  await syncThenWrite(env, db, access, () => db.batch([
     db.prepare("DELETE FROM memberships WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM group_members WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
@@ -90,7 +122,7 @@ export async function deleteUser(env, db, userId, actorEmail) {
 const STATUS_BADGE = { active: "badge-success", invited: "", disabled: "badge-danger" };
 const DONE = { role: "user.done.role", removed: "user.done.removed", added: "user.done.added" };
 
-export function userPage({ locale, env, detail, done, error }) {
+export function userPage({ locale, env, detail, done, error, owner = true }) {
   const s = tr(locale);
   const { user, memberships, roles, history } = detail;
   const roleName = (r) => escapeHtml(locale === "en" ? r.name_en : r.name_fi);
@@ -122,7 +154,7 @@ export function userPage({ locale, env, detail, done, error }) {
 <h2>${s("users.col.apps")}</h2>${appsHtml}
 <p><a class="button button-secondary" href="/users/invite?${escapeHtml(new URLSearchParams({ email: user.email, name: user.display_name }).toString())}">${s("user.addToApp")}</a></p>
 <h2>${s("user.history")}</h2>${auditTable(locale, history, { showTarget: false })}
-<h2>${s("user.delete.title")}</h2><p><a class="button button-danger" href="/users/${user.id}/delete">${s("user.delete.button")}</a></p>`,
+${owner ? `<h2>${s("user.delete.title")}</h2><p><a class="button button-danger" href="/users/${user.id}/delete">${s("user.delete.button")}</a></p>` : ""}`,
   });
 }
 

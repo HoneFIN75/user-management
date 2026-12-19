@@ -64,12 +64,44 @@ export const updateGroup = (env, groupId, slug, emails) =>
   call(env, "PUT", `/access/groups/${encodeURIComponent(groupId)}`, groupBody(slug, emails));
 export const deleteGroup = (env, groupId) => call(env, "DELETE", `/access/groups/${encodeURIComponent(groupId)}`);
 
-/** Emails of everyone with a role in the app, except disabled users. */
-export async function memberEmails(db, appId) {
-  const { results } = await db.prepare(
-    "SELECT u.email FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.app_id = ? AND u.status != 'disabled'",
-  ).bind(appId).all();
+// This app's own identifier: its group holds the owners and every app admin (see scope.js).
+const SELF_APP = "user-management";
+
+/**
+ * Emails that belong in the app's group, except disabled users: everyone with a role in the app;
+ * for user-management itself, everyone who is an admin of any app (they manage their apps here).
+ */
+export async function memberEmails(db, app) {
+  const sql = app.slug === SELF_APP
+    ? `SELECT DISTINCT u.email FROM memberships m JOIN users u ON u.id = m.user_id JOIN roles r ON r.id = m.role_id
+        WHERE r.key = 'admin' AND r.status = 'approved' AND u.status != 'disabled'`
+    : "SELECT u.email FROM memberships m JOIN users u ON u.id = m.user_id WHERE m.app_id = ? AND u.status != 'disabled'";
+  const stmt = db.prepare(sql);
+  const { results } = await (app.slug === SELF_APP ? stmt : stmt.bind(app.id)).all();
   return results.map((r) => r.email);
+}
+
+async function isAdminAnywhere(db, email, exceptAppId) {
+  const row = await db.prepare(
+    `SELECT 1 FROM memberships m JOIN users u ON u.id = m.user_id JOIN roles r ON r.id = m.role_id
+      WHERE u.email = ? AND u.status != 'disabled' AND r.key = 'admin' AND r.status = 'approved'
+        AND (?2 IS NULL OR m.app_id != ?2) LIMIT 1`,
+  ).bind(email, exceptAppId ?? null).first();
+  return Boolean(row);
+}
+
+/**
+ * The change to user-management's own group when a user gains or loses admin status overall.
+ * willBeAdmin: the user has the admin role in the changed app after the change.
+ * exceptAppId: the changed app (its current role is replaced); allApps: the user loses every role.
+ */
+export async function selfAppChange(db, email, { willBeAdmin, exceptAppId = null, allApps = false }) {
+  const self = await db.prepare("SELECT id, slug, access_group_id FROM apps WHERE slug = ?").bind(SELF_APP).first();
+  if (!self?.access_group_id) return [];
+  const before = await isAdminAnywhere(db, email, null);
+  const after = willBeAdmin || (!allApps && (await isAdminAnywhere(db, email, exceptAppId)));
+  if (before === after) return [];
+  return [{ app: self, ...(after ? { add: email } : { remove: email }) }];
 }
 
 async function revert(env, applied) {
@@ -92,7 +124,7 @@ export async function syncThenWrite(env, db, changes, write) {
   const applied = [];
   try {
     for (const change of changes) {
-      const previous = groupEmails(owners, await memberEmails(db, change.app.id));
+      const previous = groupEmails(owners, await memberEmails(db, change.app));
       const next = new Set(previous);
       if (change.add) next.add(change.add.toLowerCase());
       if (change.remove && !owners.includes(change.remove.toLowerCase())) next.delete(change.remove.toLowerCase());
@@ -120,7 +152,7 @@ export async function linkApp(env, db, slug, actorEmail, auditStmt) {
   if (!app) return "not-found";
   if (app.access_group_id) return "already";
   if (!isAccessConfigured(env)) return "not-configured";
-  const emails = groupEmails(ownerEmails(env), await memberEmails(db, app.id));
+  const emails = groupEmails(ownerEmails(env), await memberEmails(db, app));
   const group = await createGroup(env, slug, emails);
   try {
     await db.batch([

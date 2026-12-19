@@ -147,5 +147,11 @@
   "access.linkedGroup": "Linked. Access group: {group}",
   "access.policyReminder": "The group {group} must be added once to the app's Access policy (Zero Trust → Access → Applications → the app → Policies). Without it the group's members cannot get in.",
   "audit.action.app.access_linked": "Linked to Access",
-  "audit.action.access.sync_failed": "Access update failed"
+  "audit.action.access.sync_failed": "Access update failed",
+  "role.appAdmin": "App administrator",
+  "http.ownerOnly": "Only the owner can do this.",
+  "invite.error.notYourApp": "You can only invite users to apps where you are an administrator.",
+  "invite.error.selfApp": "Nobody is invited to user management itself: app administrators get access automatically.",
+  "user.error.lastAdmin": "The last administrator of an app cannot be removed or given another role. Add another administrator first.",
+  "access.ownerOnly": "Linking to Access is decided by the owner."
 }

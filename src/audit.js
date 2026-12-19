@@ -1,6 +1,7 @@
 // Audit log view (SPEC §10). Entries are written by each feature in the same batch as the change.
 
 import { isValidSlug } from "./apps.js";
+import { scopeParam } from "./scope.js";
 import { formatDateTime, t } from "./i18n.js";
 import { escapeHtml, shell, tr } from "./layout.js";
 
@@ -18,7 +19,8 @@ export function readAuditFilters(searchParams) {
   };
 }
 
-export async function listAudit(db, { app = "", action = "", before = 0, userId = 0, limit = PAGE_SIZE } = {}) {
+/** Entries in scope: an app admin sees only entries of their own apps (entries without an app are owner only). */
+export async function listAudit(db, { app = "", action = "", before = 0, userId = 0, limit = PAGE_SIZE, scope } = {}) {
   const { results } = await db.prepare(
     `SELECT l.id, l.at, l.actor, l.action, l.target_type, l.target_id, l.details,
             a.name AS app_name, a.slug AS app_slug, u.display_name AS user_name
@@ -27,8 +29,9 @@ export async function listAudit(db, { app = "", action = "", before = 0, userId 
        LEFT JOIN users u ON l.target_type = 'user' AND u.id = l.target_id
       WHERE (?1 = '' OR a.slug = ?1) AND (?2 = '' OR l.action = ?2)
         AND (?3 = 0 OR l.id < ?3) AND (?4 = 0 OR (l.target_type = 'user' AND l.target_id = ?4))
+        AND (?6 IS NULL OR l.app_id IN (SELECT value FROM json_each(?6)))
       ORDER BY l.id DESC LIMIT ?5`,
-  ).bind(app, action, before, userId, limit).all();
+  ).bind(app, action, before, userId, limit, scopeParam(scope)).all();
   return results;
 }
 

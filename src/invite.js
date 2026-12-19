@@ -2,7 +2,8 @@
 // to send from their own email. Owner only for now.
 
 import { isValidSlug } from "./apps.js";
-import { syncThenWrite } from "./access-sync.js";
+import { selfAppChange, syncThenWrite } from "./access-sync.js";
+import { inScope, SELF_APP } from "./scope.js";
 import { auditStmt, nowIso } from "./db.js";
 import { cleanText } from "./forms.js";
 import { isSupported, t } from "./i18n.js";
@@ -37,18 +38,24 @@ export function validateInvite(form) {
 
 /**
  * Create the user (or reuse an existing one) and give them the role in the app.
- * Returns { result: "invited" | "added" | "member" | "no-app" | "no-role", userId }.
+ * Returns { result: "invited" | "added" | "member" | "no-app" | "no-role" | "forbidden" | "self-app", userId }.
  */
-export async function inviteUser(env, db, v, actorEmail) {
+export async function inviteUser(env, db, v, actorEmail, scope = { owner: true }) {
+  if (v.app === SELF_APP) return { result: "self-app" };
   const app = await db.prepare("SELECT id, slug, access_group_id FROM apps WHERE slug = ?").bind(v.app).first();
   if (!app) return { result: "no-app" };
+  if (!inScope(scope, app.id)) return { result: "forbidden" };
   const role = await db.prepare("SELECT id FROM roles WHERE app_id = ? AND key = ? AND status = 'approved'")
     .bind(app.id, v.role).first();
   if (!role) return { result: "no-role" };
   const now = nowIso();
   const details = { app: v.app, role: v.role };
   // Linked apps: the Access group gets the email first; the batch runs only if that worked.
-  const access = app.access_group_id ? [{ app, add: v.email }] : [];
+  // An admin role may also give access to user-management itself (its group = all app admins).
+  const access = [
+    ...(app.access_group_id ? [{ app, add: v.email }] : []),
+    ...(await selfAppChange(db, v.email, { willBeAdmin: v.role === "admin", exceptAppId: app.id })),
+  ];
 
   const existing = await db.prepare("SELECT id FROM users WHERE email = ?").bind(v.email).first();
   if (existing) {
@@ -108,7 +115,7 @@ export function inviteFormPage({ locale, env, apps, values = {}, errors = {}, fo
 
 export async function getInvitation(db, userId, slug) {
   return db.prepare(
-    `SELECT u.id, u.email, u.display_name, u.locale, u.status, a.slug, a.name AS app_name, a.url, a.access_group_id
+    `SELECT u.id, u.email, u.display_name, u.locale, u.status, a.id AS app_id, a.slug, a.name AS app_name, a.url, a.access_group_id
        FROM users u JOIN memberships m ON m.user_id = u.id JOIN apps a ON a.id = m.app_id
       WHERE u.id = ? AND a.slug = ?`,
   ).bind(userId, slug).first();
