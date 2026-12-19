@@ -1,0 +1,17 @@
+version: 2
+updates:
+  # npm dependencies (wrangler, vitest, …)
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      dev-dependencies:
+        dependency-type: development
+
+  # GitHub Actions versions (SHA pins are updated through this)
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

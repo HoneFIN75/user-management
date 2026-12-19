@@ -1,0 +1,14 @@
+{
+  // Used ONLY for preview database migrations (npm run db:migrate:preview).
+  // Keep database_name and database_id identical to the previews block in wrangler.jsonc.
+  "name": "user-management",
+  "compatibility_date": "2026-12-17",
+  "d1_databases": [
+    {
+      "binding": "PREVIEW_DB",
+      "database_name": "user-management-db-preview",
+      "database_id": "5551c969-5e39-4ee4-a3e0-0adb07a9c878",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

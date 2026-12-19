@@ -1,0 +1,49 @@
+name: CI
+
+# Runs on every pull request and every change to main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Least privilege: the workflow can only read code.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests and checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # Actions are pinned to a commit SHA, not a moving version tag.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      # The lockfile is maintained with npm 11 (npm 10 install fails on this dependency tree).
+      - name: Update npm
+        run: npm install -g npm@11
+
+      - name: Install dependencies from lockfile
+        run: npm ci
+
+      - name: Dependency vulnerability audit
+        run: npm audit --audit-level=moderate
+
+      - name: Tests
+        run: npm test
+
+      - name: Worker build check (does not deploy)
+        run: npx wrangler deploy --dry-run --outdir dist
+        env:
+          WRANGLER_SEND_METRICS: "false"

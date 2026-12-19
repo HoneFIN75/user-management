@@ -1,0 +1,26 @@
+# Security
+
+Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap · ➖ not yet applicable.
+
+## Review 2026-12-19 (version 0.1.0, skeleton)
+
+| # | Area | Requirement | Implementation | Test | Status |
+|---|---|---|---|---|---|
+| 1 | Authentication | Only Cloudflare Access identities; fail closed | `getActor()` reads `ctx.access.getIdentity()`; no Access, no email or error → null → 401 | `getActor()` tests, 401 test | ✅ |
+| 2 | Access audience | Token must belong to this Access application | `ACCESS_AUD` compared when set | audience test (break-tested) | ⚠️ set `ACCESS_AUD` once the Access app exists |
+| 3 | Authorisation | Only owners until app admins exist; checked on every request | `isOwner()` from `OWNER_EMAILS`, before routing | 403 / 404 tests (break-tested) | ✅ |
+| 4 | Route discovery | Non-owners cannot probe which paths exist | 403 before routing | unknown-path test | ✅ |
+| 5 | XSS | All data and translated text escaped; CSP | `escapeHtml()`; CSP `default-src 'none'` | – | ✅ |
+| 6 | Security headers | Same baseline as the template | `SECURITY_HEADERS` on every response incl. 401/500 | 401 test checks CSP | ✅ |
+| 7 | Data integrity | Lowercase unique emails, valid statuses/locales | CHECK and UNIQUE constraints in migration 0001 | lowercase test | ✅ |
+| 8 | Data location | EU | D1 `jurisdiction: eu` | – | ✅ |
+| 9 | Environment separation | Previews never touch production data | Separate preview database | – | ✅ |
+| 10 | Secrets | None in code or repo | No secrets yet; Access API token comes in PR 5 as a Worker secret | – | ✅ |
+| 11 | Dependencies / supply chain | Same as template | `npm audit` in CI, Dependabot, SHA-pinned actions, `allowScripts` | CI | ✅ |
+| 12 | CSRF | POST only from same origin | No POST routes yet | – | ➖ (PR 4) |
+| 13 | Audit log | Every change logged | Table exists; no writes yet | – | ➖ (PR 4) |
+
+## How the review is done
+
+Same procedure as the template (HoneFIN75/cf-test SECURITY.md): table against the change,
+break-test each protection, `npm audit`, try the Preview in a real browser, update this file and the CHANGELOG.

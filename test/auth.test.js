@@ -1,0 +1,98 @@
+import { env, SELF } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
+import { getActor, isOwner } from "../src/auth.js";
+import { handle } from "../src/index.js";
+
+const BASE = "https://example.com";
+const owner = { email: "tuomo.rikman@gmail.com", name: "Tuomo" };
+const stranger = { email: "someone@example.com", name: "Someone" };
+
+// A fake of ctx.access as Cloudflare Access provides it on an authenticated request.
+const fakeAccess = (identity, aud = "aud-1") => ({ access: { aud, getIdentity: async () => identity } });
+
+describe("getActor()", () => {
+  it("returns null without Cloudflare Access (fail closed)", async () => {
+    expect(await getActor({}, env)).toBeNull();
+    expect(await getActor(undefined, env)).toBeNull();
+  });
+
+  it("returns the identity with a normalised email", async () => {
+    const actor = await getActor(fakeAccess({ email: "  Tuomo.Rikman@Gmail.com ", name: "Tuomo" }), env);
+    expect(actor).toEqual({ email: "tuomo.rikman@gmail.com", name: "Tuomo" });
+  });
+
+  it("returns null when the identity has no email", async () => {
+    expect(await getActor(fakeAccess({ name: "No email" }), env)).toBeNull();
+    expect(await getActor(fakeAccess(null), env)).toBeNull();
+  });
+
+  it("rejects a token for another Access application when ACCESS_AUD is set", async () => {
+    const e = { ...env, ACCESS_AUD: "aud-1" };
+    expect(await getActor(fakeAccess(owner, "aud-2"), e)).toBeNull();
+    expect(await getActor(fakeAccess(owner, "aud-1"), e)).toEqual(owner);
+  });
+});
+
+describe("isOwner()", () => {
+  it("matches OWNER_EMAILS case-insensitively, comma-separated", () => {
+    const e = { OWNER_EMAILS: " A@x.fi , tuomo.rikman@gmail.com" };
+    expect(isOwner({ email: "a@x.fi" }, e)).toBe(true);
+    expect(isOwner(owner, e)).toBe(true);
+    expect(isOwner(stranger, e)).toBe(false);
+  });
+  it("is false for no actor or an empty setting", () => {
+    expect(isOwner(null, { OWNER_EMAILS: "a@x.fi" })).toBe(false);
+    expect(isOwner(owner, { OWNER_EMAILS: "" })).toBe(false);
+    expect(isOwner(owner, {})).toBe(false);
+  });
+});
+
+describe("authorisation on every request", () => {
+  it("without Access the app answers 401 (tests run without Access)", async () => {
+    const res = await SELF.fetch(`${BASE}/`);
+    expect(res.status).toBe(401);
+    expect(res.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
+  });
+
+  it("a signed-in non-owner without any app role gets 403", async () => {
+    const res = await handle(new Request(`${BASE}/`), env, stranger);
+    expect(res.status).toBe(403);
+  });
+
+  it("the owner gets the overview", async () => {
+    const res = await handle(new Request(`${BASE}/`), env, owner);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("Käyttäjähallinta");
+    expect(html).toContain("tuomo.rikman@gmail.com");
+  });
+
+  it("/health answers without an actor (behind Access in production anyway)", async () => {
+    const res = await SELF.fetch(`${BASE}/health`);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ status: "ok" });
+  });
+
+  it("unknown paths are 404 for the owner, 403 for others (no route discovery)", async () => {
+    expect((await handle(new Request(`${BASE}/nope`), env, owner)).status).toBe(404);
+    expect((await handle(new Request(`${BASE}/nope`), env, stranger)).status).toBe(403);
+  });
+});
+
+describe("database schema", () => {
+  it("has every table from docs/DATA-MODEL.md", async () => {
+    const { results } = await env.DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'd1_%' AND name NOT LIKE '_cf_%' ORDER BY name",
+    ).all();
+    expect(results.map((r) => r.name)).toEqual([
+      "apps", "audit_log", "group_grants", "group_members", "groups", "memberships", "roles", "users",
+    ]);
+  });
+
+  it("rejects an email that is not lowercase (normalisation is enforced in the database too)", async () => {
+    await expect(
+      env.DB.prepare("INSERT INTO users (email, display_name, created_by) VALUES (?, ?, ?)")
+        .bind("Upper@Example.com", "X", "test").run(),
+    ).rejects.toThrow();
+  });
+});

@@ -1,0 +1,16 @@
+{
+  "app.title": "Käyttäjähallinta",
+  "env.label": "Ympäristö: {env}",
+  "lang.switch": "Kieli",
+  "nav.label": "Päävalikko",
+  "nav.overview": "Yleiskatsaus",
+  "overview.welcome": "Tervetuloa, {name}",
+  "overview.signedInAs": "Kirjautunut käyttäjänä {email}",
+  "overview.nextSteps": "Käyttäjien, sovellusten ja roolien hallinta tulee seuraavissa versioissa.",
+  "role.owner": "Omistaja",
+  "http.unauthorized": "Kirjautuminen vaaditaan.",
+  "http.forbiddenTitle": "Ei käyttöoikeutta",
+  "http.forbidden": "Sinulla ei ole oikeutta käyttää tätä sovellusta. Pyydä oikeutta sovelluksen ylläpitäjältä.",
+  "http.notFound": "Sivua ei löytynyt.",
+  "http.serverError": "Palvelussa tapahtui virhe."
+}

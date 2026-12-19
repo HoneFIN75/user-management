@@ -1,0 +1,16 @@
+{
+  "app.title": "User management",
+  "env.label": "Environment: {env}",
+  "lang.switch": "Language",
+  "nav.label": "Main menu",
+  "nav.overview": "Overview",
+  "overview.welcome": "Welcome, {name}",
+  "overview.signedInAs": "Signed in as {email}",
+  "overview.nextSteps": "Managing users, apps and roles comes in the next versions.",
+  "role.owner": "Owner",
+  "http.unauthorized": "Sign-in required.",
+  "http.forbiddenTitle": "No access",
+  "http.forbidden": "You are not allowed to use this app. Ask the app's administrator for access.",
+  "http.notFound": "Page not found.",
+  "http.serverError": "An error occurred."
+}
