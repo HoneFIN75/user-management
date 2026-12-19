@@ -72,5 +72,20 @@ button{font:600 15px/22px var(--font-sans);color:var(--primary-on);background:va
 .facts{display:grid;grid-template-columns:max-content 1fr;gap:var(--space-2) var(--space-6);margin:var(--space-4) 0}
 .facts dt{color:var(--ink-muted)}
 .facts dd{margin:0}
+textarea{font:400 15px/22px var(--font-sans);color:var(--ink);background:var(--surface-raised);border:1px solid var(--border-control);border-radius:var(--radius-md);padding:var(--space-2) var(--space-3);width:100%;resize:vertical}
+input[readonly],textarea[readonly]{background:var(--surface-sunken)}
+.actions{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:center}
+a.button{display:inline-flex;align-items:center;font:600 15px/22px var(--font-sans);color:var(--primary-on);background:var(--primary);border-radius:var(--radius-md);padding:var(--space-2) var(--space-4);min-height:40px;text-decoration:none}
+.button-secondary,a.button-secondary{background:var(--surface-raised);color:var(--primary);border:1px solid var(--border-control)}
+.button-danger,a.button-danger{background:var(--danger);color:var(--primary-on)}
+.alert-success{background:var(--success-tint);border-left-color:var(--success)}
+.alert-warning{background:var(--warning-tint);border-left-color:var(--warning)}
+form.inline{display:inline-flex;gap:var(--space-2);align-items:center;margin:0}
+form.inline select{min-height:36px;padding:var(--space-1) var(--space-2)}
+form.inline button{min-height:36px;padding:var(--space-1) var(--space-3);font-size:13px}
+.row-actions{display:flex;gap:var(--space-3);align-items:center;justify-content:flex-end;flex-wrap:wrap}
+.page-head{display:flex;justify-content:space-between;align-items:center;gap:var(--space-4);flex-wrap:wrap}
+.nowrap{white-space:nowrap}
+.visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .notice h1{color:var(--danger)}
 @media (max-width:720px){.layout{grid-template-columns:1fr}.rail{flex-direction:row;flex-wrap:wrap;align-items:center}.rail .brand{margin:0 var(--space-4) 0 0}.rail .lang{margin:0 0 0 auto}main{padding:var(--space-4)}}`;

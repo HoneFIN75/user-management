@@ -3,6 +3,7 @@
 import { formatDateTime, t } from "./i18n.js";
 import { cleanText } from "./forms.js";
 import { escapeHtml, shell, tr } from "./layout.js";
+import { nowIso } from "./db.js";
 
 // workers.dev subdomain of the Cloudflare account: apps live at https://<slug>.rikman.workers.dev.
 export const WORKERS_SUBDOMAIN = "rikman";
@@ -15,7 +16,6 @@ const DEFAULT_ROLES = ["viewer", "editor", "admin"];
 
 export const appUrl = (slug) => `https://${slug}.${WORKERS_SUBDOMAIN}.workers.dev`;
 
-const nowIso = () => new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
 
 /** Validate the registration form. Returns { values, errors } with error keys per field. */
 export function validateApp(form) {
@@ -80,7 +80,7 @@ export async function getApp(db, slug) {
          FROM roles r WHERE app_id = ? ORDER BY is_default DESC, id`,
     ).bind(app.id),
     db.prepare(
-      `SELECT u.display_name, u.email, u.status, r.name_fi, r.name_en, m.granted_at
+      `SELECT u.id, u.display_name, u.email, u.status, r.name_fi, r.name_en, m.granted_at
          FROM memberships m JOIN users u ON u.id = m.user_id JOIN roles r ON r.id = m.role_id
         WHERE m.app_id = ? ORDER BY u.display_name COLLATE NOCASE`,
     ).bind(app.id),
@@ -132,7 +132,7 @@ export function appDetailPage({ locale, env, detail }) {
   const name = (r) => (locale === "en" ? r.name_en : r.name_fi);
   const roleRows = roles.map((r) => `<tr><td>${escapeHtml(name(r))} <code>${escapeHtml(r.key)}</code></td>
 <td>${escapeHtml(locale === "en" ? r.description_en : r.description_fi)}</td><td class="num">${r.members}</td></tr>`).join("");
-  const memberRows = members.map((m) => `<tr><td>${escapeHtml(m.display_name)}</td><td>${escapeHtml(m.email)}</td>
+  const memberRows = members.map((m) => `<tr><td><a href="/users/${m.id}">${escapeHtml(m.display_name)}</a></td><td>${escapeHtml(m.email)}</td>
 <td>${escapeHtml(name(m))}</td><td>${s(`status.${m.status}`)}</td><td>${escapeHtml(formatDateTime(m.granted_at, locale))}</td></tr>`).join("");
   const membersHtml = members.length
     ? `<table><thead><tr><th scope="col">${s("users.col.name")}</th><th scope="col">${s("users.col.email")}</th><th scope="col">${s("apps.col.role")}</th><th scope="col">${s("users.col.status")}</th><th scope="col">${s("apps.col.since")}</th></tr></thead><tbody>${memberRows}</tbody></table>`
@@ -146,6 +146,7 @@ export function appDetailPage({ locale, env, detail }) {
 <dt>${s("apps.groups")}</dt><dd>${s(app.groups_enabled ? "apps.groups.on" : "apps.groups.off")}</dd>
 <dt>${s("apps.registered")}</dt><dd>${escapeHtml(formatDateTime(app.created_at, locale))}</dd></dl>
 <h2>${s("apps.members")}</h2>${membersHtml}
+<p><a class="button" href="/users/invite?app=${escapeHtml(app.slug)}">${s("invite.title")}</a></p>
 <h2>${s("apps.roles")}</h2>
 <table><thead><tr><th scope="col">${s("apps.col.role")}</th><th scope="col">${s("apps.col.description")}</th><th scope="col" class="num">${s("apps.col.members")}</th></tr></thead><tbody>${roleRows}</tbody></table>`,
   });
