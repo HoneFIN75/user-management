@@ -1,6 +1,6 @@
 {
   "name": "user-management",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Central users, roles and groups for apps on *.rikman.workers.dev, synced with Cloudflare Access",
   "type": "module",
@@ -33,5 +33,8 @@
     "esbuild@0.28.2": true,
     "workerd@1.20260815.1": true,
     "workerd@1.20261216.1": true
+  },
+  "dependencies": {
+    "jose": "^6.3.1"
   }
 }
