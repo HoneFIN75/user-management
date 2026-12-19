@@ -55,7 +55,7 @@ Next: API for other apps (SPEC §13 step 5).
 
 ## Cloudflare Access sync
 
-Production only. Needs the secret `CF_API_TOKEN` (an account API token with **only**
+Production only (`ENVIRONMENT=production` is required in code as well). Needs the secret `CF_API_TOKEN` (an account API token with **only**
 *Access: Groups – Edit*) and the variable `CF_ACCOUNT_ID` (in `wrangler.jsonc`). Previews have neither.
 
 ```sh

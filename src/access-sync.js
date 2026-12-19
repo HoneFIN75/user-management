@@ -14,8 +14,12 @@ export class AccessSyncError extends Error {
   }
 }
 
-/** Sync is on only with both settings: production has them, previews do not. */
-export const isAccessConfigured = (env) => Boolean(env.CF_API_TOKEN && env.CF_ACCOUNT_ID);
+/**
+ * Sync is on only in production and only with both settings. The ENVIRONMENT check is a second lock:
+ * even if a preview somehow got the token, it could not change real Access groups.
+ */
+export const isAccessConfigured = (env) =>
+  env.ENVIRONMENT === "production" && Boolean(env.CF_API_TOKEN && env.CF_ACCOUNT_ID);
 
 export const groupName = (slug) => `app:${slug}`;
 

@@ -72,6 +72,14 @@ describe("link an app to Cloudflare Access", () => {
     expect(page).toContain("ei ole käytössä tässä ympäristössä");
   });
 
+  it("a preview never syncs, even with the token and account id", async () => {
+    const previewEnv = { ...syncEnv, ENVIRONMENT: "preview" };
+    await handle(formPost("/apps", { slug: "preview-app", name: "Preview" }), previewEnv, owner);
+    const calls = fakeApi();
+    expect((await handle(formPost("/apps/preview-app/access", {}), previewEnv, owner)).status).toBe(409);
+    expect(calls).toHaveLength(0);
+  });
+
   it("keeps the app unlinked when Cloudflare refuses", async () => {
     await handle(formPost("/apps", { slug: "refused", name: "Refused" }), syncEnv, owner);
     fakeApi({ fail: () => true });

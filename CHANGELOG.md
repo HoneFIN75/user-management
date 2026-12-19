@@ -20,7 +20,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
   A change that touches several apps (deleting a user) reverts the groups already changed.
 - API token `CF_API_TOKEN` as a Worker secret with **only** *Access: Groups Edit* (option A). Adding a
   group to an app's Access policy is a one-off manual step per app, so the token cannot change apps or policies.
-- Previews have neither the token nor `CF_ACCOUNT_ID`: they can never change real Access groups.
+- Previews never change real Access groups: sync runs only when `ENVIRONMENT` is `production`, and
+  previews get neither the token nor `CF_ACCOUNT_ID` in their configuration (two independent locks).
 - Groups always contain the owners, so they are never empty (the API needs at least one rule).
 - API errors are logged with status and error codes only; never the token or emails.
 - 13 new tests with a fake Cloudflare API (no network in tests). Break-tested: revert after database
