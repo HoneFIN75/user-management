@@ -4,13 +4,14 @@
 // If the sign-in provider is ever replaced, this is the module that changes.
 
 /**
- * The signed-in user, or null. Fails closed: no ctx.access, a wrong audience or no email → null.
+ * The signed-in user, or null. Fails closed: no ctx.access, no or wrong audience, or no email → null.
  * @returns {Promise<{email: string, name: string} | null>}
  */
 export async function getActor(ctx, env) {
   const access = ctx?.access;
   if (!access || typeof access.getIdentity !== "function") return null;
-  if (env?.ACCESS_AUD && access.aud !== env.ACCESS_AUD) return null;
+  // The audience must be configured and match: a token for another Access app is never accepted.
+  if (!env?.ACCESS_AUD || access.aud !== env.ACCESS_AUD) return null;
 
   let identity;
   try {

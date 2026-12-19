@@ -8,7 +8,13 @@ const owner = { email: "tuomo.rikman@gmail.com", name: "Tuomo" };
 const stranger = { email: "someone@example.com", name: "Someone" };
 
 // A fake of ctx.access as Cloudflare Access provides it on an authenticated request.
-const fakeAccess = (identity, aud = "aud-1") => ({ access: { aud, getIdentity: async () => identity } });
+const fakeAccess = (identity, aud = env.ACCESS_AUD) => ({ access: { aud, getIdentity: async () => identity } });
+
+describe("configuration", () => {
+  it("binds the app to its Cloudflare Access application (ACCESS_AUD is set)", () => {
+    expect(env.ACCESS_AUD).toMatch(/^[0-9a-f]{64}$/);
+  });
+});
 
 describe("getActor()", () => {
   it("returns null without Cloudflare Access (fail closed)", async () => {
@@ -26,10 +32,13 @@ describe("getActor()", () => {
     expect(await getActor(fakeAccess(null), env)).toBeNull();
   });
 
-  it("rejects a token for another Access application when ACCESS_AUD is set", async () => {
-    const e = { ...env, ACCESS_AUD: "aud-1" };
-    expect(await getActor(fakeAccess(owner, "aud-2"), e)).toBeNull();
-    expect(await getActor(fakeAccess(owner, "aud-1"), e)).toEqual(owner);
+  it("fails closed when ACCESS_AUD is missing", async () => {
+    expect(await getActor(fakeAccess(owner), { ...env, ACCESS_AUD: "" })).toBeNull();
+  });
+
+  it("rejects a token for another Access application", async () => {
+    expect(await getActor(fakeAccess(owner, "0".repeat(64)), env)).toBeNull();
+    expect(await getActor(fakeAccess(owner), env)).toEqual(owner);
   });
 });
 

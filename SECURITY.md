@@ -2,12 +2,12 @@
 
 Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap · ➖ not yet applicable.
 
-## Review 2026-12-19 (version 0.1.0, skeleton)
+## Review 2026-12-19 (version 0.1.1)
 
 | # | Area | Requirement | Implementation | Test | Status |
 |---|---|---|---|---|---|
 | 1 | Authentication | Only Cloudflare Access identities; fail closed | `getActor()` reads `ctx.access.getIdentity()`; no Access, no email or error → null → 401 | `getActor()` tests, 401 test | ✅ |
-| 2 | Access audience | Token must belong to this Access application | `ACCESS_AUD` compared when set | audience test (break-tested) | ⚠️ set `ACCESS_AUD` once the Access app exists |
+| 2 | Access audience | Token must belong to this Access application | `ACCESS_AUD` required and compared; missing → fail closed | 3 audience tests | ✅ |
 | 3 | Authorisation | Only owners until app admins exist; checked on every request | `isOwner()` from `OWNER_EMAILS`, before routing | 403 / 404 tests (break-tested) | ✅ |
 | 4 | Route discovery | Non-owners cannot probe which paths exist | 403 before routing | unknown-path test | ✅ |
 | 5 | XSS | All data and translated text escaped; CSP | `escapeHtml()`; CSP `default-src 'none'` | – | ✅ |
@@ -18,7 +18,14 @@ Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap 
 | 10 | Secrets | None in code or repo | No secrets yet; Access API token comes in PR 5 as a Worker secret | – | ✅ |
 | 11 | Dependencies / supply chain | Same as template | `npm audit` in CI, Dependabot, SHA-pinned actions, `allowScripts` | CI | ✅ |
 | 12 | CSRF | POST only from same origin | No POST routes yet | – | ➖ (PR 4) |
+| 14 | Access in front of the Worker | Production and previews behind Cloudflare Access | Access app `user-management` (destination: the Worker), group *Ylläpitäjät*, OTP or passkey, 24 h session | verified in browser | ✅ |
 | 13 | Audit log | Every change logged | Table exists; no writes yet | – | ➖ (PR 4) |
+
+### Incident 0.1.0: deployed before Access protection
+
+PR #3 was merged and deployed before the Access application existed. Exposure: none —
+without `ctx.access` the app returns 401 to everyone (fail closed). Access was added right after.
+**Lesson:** create the Access application before the first production deploy (added to the new-app skill).
 
 ## How the review is done
 

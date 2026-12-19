@@ -13,7 +13,9 @@
   "vars": {
     "ENVIRONMENT": "production",
     // Comma-separated owner emails (not a secret). Owners can manage everything.
-    "OWNER_EMAILS": "tuomo.rikman@gmail.com"
+    "OWNER_EMAILS": "tuomo.rikman@gmail.com",
+    // Audience tag of the Cloudflare Access application "user-management" (not a secret).
+    "ACCESS_AUD": "d5de4f81d4961f8a5280990482f44a32e6b676e63af141718c04387437317370"
   },
   "d1_databases": [
     {
@@ -28,7 +30,8 @@
   "previews": {
     "vars": {
       "ENVIRONMENT": "preview",
-      "OWNER_EMAILS": "tuomo.rikman@gmail.com"
+      "OWNER_EMAILS": "tuomo.rikman@gmail.com",
+      "ACCESS_AUD": "d5de4f81d4961f8a5280990482f44a32e6b676e63af141718c04387437317370"
     },
     "d1_databases": [
       {

@@ -20,7 +20,7 @@ Central management of users, roles and groups for the apps on the Cloudflare acc
 - [CHANGELOG.md](CHANGELOG.md): change log
 - [CLAUDE.md](CLAUDE.md): instructions for the AI assistant
 
-## Current state (0.1.0)
+## Current state (0.1.1)
 
 Skeleton only: sign-in through Cloudflare Access, owner check, overview page, language switch,
 full database schema. Users, apps and roles follow in the next PRs (SPEC §13).
@@ -35,7 +35,7 @@ full database schema. Users, apps and roles follow in the next PRs (SPEC §13).
 ## Authorisation
 
 - Identity only from `ctx.access.getIdentity()` (Cloudflare Access). No Access → **401**.
-- If `ACCESS_AUD` is set, the Access application audience must match.
+- `ACCESS_AUD` (in `wrangler.jsonc`) must match the Access application's audience; if it is missing, nobody gets in.
 - Owners are listed in `OWNER_EMAILS` (`wrangler.jsonc`, comma-separated). Signed-in non-owners get **403**
   until app admins exist (PR 4).
 

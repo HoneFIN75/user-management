@@ -4,6 +4,12 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [0.1.1] – 2026-12-19
+
+### Security
+- `ACCESS_AUD` is now required: a missing or different Access audience is rejected (fail closed).
+- Production and previews are behind the Cloudflare Access application `user-management`.
+
 ## [0.1.0] – 2026-12-19
 
 ### Added
