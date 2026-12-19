@@ -147,5 +147,11 @@
   "access.linkedGroup": "Kytketty. Access-ryhmä: {group}",
   "access.policyReminder": "Ryhmä {group} on lisättävä kerran sovelluksen Access-sääntöön (Zero Trust → Access → Applications → sovellus → Policies). Ilman sitä ryhmän jäsenet eivät pääse sisään.",
   "audit.action.app.access_linked": "Kytkettiin Accessiin",
-  "audit.action.access.sync_failed": "Access-päivitys epäonnistui"
+  "audit.action.access.sync_failed": "Access-päivitys epäonnistui",
+  "role.appAdmin": "Sovelluksen ylläpitäjä",
+  "http.ownerOnly": "Vain omistaja voi tehdä tämän.",
+  "invite.error.notYourApp": "Voit kutsua käyttäjiä vain sovelluksiin, joissa olet ylläpitäjä.",
+  "invite.error.selfApp": "Käyttäjähallintaan ei kutsuta erikseen: sovellusten ylläpitäjät pääsevät tänne automaattisesti.",
+  "user.error.lastAdmin": "Sovelluksen viimeistä ylläpitäjää ei voi poistaa eikä vaihtaa toiseen rooliin. Lisää ensin toinen ylläpitäjä.",
+  "access.ownerOnly": "Accessiin kytkemisestä päättää omistaja."
 }

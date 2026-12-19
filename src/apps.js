@@ -5,6 +5,7 @@ import { cleanText } from "./forms.js";
 import { escapeHtml, shell, tr } from "./layout.js";
 import { nowIso } from "./db.js";
 import { groupName, isAccessConfigured } from "./access-sync.js";
+import { scopeParam } from "./scope.js";
 
 // workers.dev subdomain of the Cloudflare account: apps live at https://<slug>.rikman.workers.dev.
 export const WORKERS_SUBDOMAIN = "rikman";
@@ -62,12 +63,14 @@ export async function registerApp(db, { slug, name }, actorEmail) {
   }
 }
 
-export async function listApps(db) {
+/** Apps in scope (all for the owner, own apps for an app admin). */
+export async function listApps(db, scope) {
   const { results } = await db.prepare(
-    `SELECT a.slug, a.name, a.url, a.access_group_id, a.created_at,
+    `SELECT a.id, a.slug, a.name, a.url, a.access_group_id, a.created_at,
             (SELECT count(*) FROM memberships m WHERE m.app_id = a.id) AS members
-       FROM apps a ORDER BY a.name COLLATE NOCASE`,
-  ).all();
+       FROM apps a WHERE (?1 IS NULL OR a.id IN (SELECT value FROM json_each(?1)))
+      ORDER BY a.name COLLATE NOCASE`,
+  ).bind(scopeParam(scope)).all();
   return results;
 }
 
@@ -110,7 +113,7 @@ ${field("name", "apps.field.name", "", values.name, 'required maxlength="100"')}
 <button type="submit">${s("apps.register.submit")}</button></form>`;
 }
 
-export function appsPage({ locale, env, apps, form }) {
+export function appsPage({ locale, env, apps, form, owner = true }) {
   const s = tr(locale);
   const rows = apps.map((a) => `<tr><td><a href="/apps/${escapeHtml(a.slug)}">${escapeHtml(a.name)}</a></td>
 <td><code>${escapeHtml(a.slug)}</code></td><td><a href="${escapeHtml(a.url)}">${escapeHtml(a.url)}</a></td>
@@ -118,7 +121,7 @@ export function appsPage({ locale, env, apps, form }) {
   const table = apps.length
     ? `<table><thead><tr><th scope="col">${s("apps.col.name")}</th><th scope="col">${s("apps.col.slug")}</th><th scope="col">${s("apps.col.url")}</th><th scope="col" class="num">${s("apps.col.members")}</th><th scope="col">${s("apps.col.access")}</th></tr></thead><tbody>${rows}</tbody></table>`
     : `<p class="empty">${s("apps.empty")}</p>`;
-  const formHtml = form?.formError
+  const formHtml = !owner ? "" : form?.formError
     ? `<div class="alert" role="alert">${s(form.formError, { slug: form.values.slug })}</div>${registerForm(s, form.values, form.errors)}`
     : registerForm(s, form?.values, form?.errors);
   return shell({
@@ -127,7 +130,7 @@ export function appsPage({ locale, env, apps, form }) {
   });
 }
 
-export function appDetailPage({ locale, env, detail, done, error }) {
+export function appDetailPage({ locale, env, detail, done, error, owner = true }) {
   const s = tr(locale);
   const { app, roles, members } = detail;
   const name = (r) => (locale === "en" ? r.name_en : r.name_fi);
@@ -141,6 +144,8 @@ export function appDetailPage({ locale, env, detail, done, error }) {
   let accessHtml;
   if (app.access_group_id) {
     accessHtml = `<p>${s("access.linkedGroup", { group: groupName(app.slug) })}</p><p class="hint">${s("access.policyReminder", { group: groupName(app.slug) })}</p>`;
+  } else if (!owner) {
+    accessHtml = `<p class="hint">${s("access.ownerOnly")}</p>`;
   } else if (isAccessConfigured(env)) {
     accessHtml = `<p class="hint">${s("access.linkIntro")}</p><form method="post" action="/apps/${escapeHtml(app.slug)}/access"><button type="submit">${s("access.link")}</button></form>`;
   } else {

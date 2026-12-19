@@ -26,6 +26,9 @@ Cloudflare account (`*.rikman.workers.dev`).
 | **Other apps** | Service binding (internal, not over the internet) | Ask a user's roles in that app; propose a new role |
 | Everyone else | – | Nothing; the whole app is behind Cloudflare Access |
 
+App admins reach this app through the Access group `app:user-management`, which holds the owners and
+every app admin and is synced automatically (0.6.0). Nobody is invited to user-management directly.
+
 ## 3. Sign-in
 
 - The whole Worker (production **and** previews) is behind Cloudflare Access.

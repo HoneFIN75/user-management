@@ -1,6 +1,7 @@
 // Users list with search and filters. Owner only for now (SPEC §2, §8).
 
 import { isValidSlug } from "./apps.js";
+import { scopeParam } from "./scope.js";
 import { formatDateTime, t } from "./i18n.js";
 import { escapeHtml, shell, tr } from "./layout.js";
 
@@ -23,7 +24,7 @@ export function readFilters(searchParams) {
   };
 }
 
-export async function listUsers(db, filters) {
+export async function listUsers(db, filters, scope) {
   const { results } = await db.prepare(
     `WITH shown AS (
        SELECT u.*,
@@ -34,20 +35,31 @@ export async function listUsers(db, filters) {
      SELECT s.id, s.email, s.display_name, s.shown_status, s.last_seen_at,
             (SELECT group_concat(name, ', ') FROM (
                SELECT a.name FROM memberships m JOIN apps a ON a.id = m.app_id
-                WHERE m.user_id = s.id ORDER BY a.name COLLATE NOCASE)) AS apps
+                WHERE m.user_id = s.id AND (?5 IS NULL OR a.id IN (SELECT value FROM json_each(?5)))
+                ORDER BY a.name COLLATE NOCASE)) AS apps
        FROM shown s
       -- instr() instead of LIKE: no pattern-length limit in D1, and % and _ are plain characters.
       WHERE (?2 = '' OR instr(lower(s.email), lower(?2)) > 0 OR instr(lower(s.display_name), lower(?2)) > 0)
         AND (?3 = '' OR s.shown_status = ?3)
         AND (?4 = '' OR EXISTS (SELECT 1 FROM memberships m JOIN apps a ON a.id = m.app_id
                                  WHERE m.user_id = s.id AND a.slug = ?4))
+        AND (?5 IS NULL OR EXISTS (SELECT 1 FROM memberships m
+                                    WHERE m.user_id = s.id AND m.app_id IN (SELECT value FROM json_each(?5))))
       ORDER BY s.display_name COLLATE NOCASE
       LIMIT ${MAX_ROWS}`,
-  ).bind(`-${INVITE_EXPIRY_DAYS} days`, filters.q, filters.status, filters.app).all();
+  ).bind(`-${INVITE_EXPIRY_DAYS} days`, filters.q, filters.status, filters.app, scopeParam(scope)).all();
   return results;
 }
 
 const STATUS_BADGE = { active: "badge-success", invited: "", expired: "badge-warning", disabled: "badge-danger" };
+
+/** Number of users in scope (all users for the owner). */
+export async function countUsers(db, scope) {
+  return db.prepare(
+    `SELECT count(*) AS n FROM users u WHERE ?1 IS NULL OR EXISTS (
+       SELECT 1 FROM memberships m WHERE m.user_id = u.id AND m.app_id IN (SELECT value FROM json_each(?1)))`,
+  ).bind(scopeParam(scope)).first("n");
+}
 
 export function usersPage({ locale, env, users, filters, apps, total, done }) {
   const s = tr(locale);

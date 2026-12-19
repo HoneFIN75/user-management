@@ -2,13 +2,13 @@
 
 Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap · ➖ not yet applicable.
 
-## Review 2026-12-19 (version 0.5.0)
+## Review 2026-12-19 (version 0.6.0)
 
 | # | Area | Requirement | Implementation | Test | Status |
 |---|---|---|---|---|---|
 | 1 | Authentication | Only Cloudflare Access identities; fail closed | `getActor()`: `ctx.access.getIdentity()`, else the `Cf-Access-Jwt-Assertion` JWT verified with `jose` (team keys, issuer, audience, expiry, RS256); anything else → null → 401 | `getActor()` tests incl. forged/expired/foreign JWTs (break-tested) | ✅ |
 | 2 | Access audience | Token must belong to this Access application | `ACCESS_AUD` required and compared; missing → fail closed | 3 audience tests | ✅ |
-| 3 | Authorisation | Only owners until app admins exist; checked on every request | `isOwner()` from `OWNER_EMAILS`, before routing | 403 / 404 tests (break-tested) | ✅ |
+| 3 | Authorisation | SPEC §2 on every request | `getScope()` before routing: owner, or app admin limited to own apps (SQL-filtered lists, `inScope()` per action, owner-only actions); everyone else 403 | 16 app-admin tests + earlier 403/404 tests (break-tested) | ✅ |
 | 4 | Route discovery | Non-owners cannot probe which paths exist | 403 before routing | unknown-path test | ✅ |
 | 5 | XSS | All data and translated text escaped; CSP | `escapeHtml()`; CSP `default-src 'none'; script-src 'self'` (only `/app.js`, no inline scripts) | escaping tests; CSP test (break-tested) | ✅ |
 | 6 | Security headers | Same baseline as the template | `SECURITY_HEADERS` on every response incl. 401/500 | 401 test checks CSP | ✅ |
@@ -24,7 +24,7 @@ Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap 
 | 17 | Personal data deletion (D5) | Hard delete; audit anonymised | User, memberships, group memberships deleted; email in audit actor/details replaced by `deleted-user-<id>`; one batch | deletion test (break-tested) | ✅ |
 | 18 | Access sync | Access and the database never disagree | Access group updated first; database batch only after success; groups reverted if the batch fails or another app's update fails; failures logged as `access.sync_failed`; previews: no token and code requires `ENVIRONMENT=production` | 13 tests with a fake API (break-tested) | ✅ |
 | 20 | Access policy link | Group must be in the app's Access policy | Manual one-off step per app (token deliberately cannot edit policies); the app page reminds | – | ⚠️ manual |
-| 19 | App admins and last-admin rule (D2) | App admins limited to their apps; last admin cannot be removed | Not yet: only owners can act, and the owner may override D2 anyway | – | ➖ (app-admin PR) |
+| 19 | App admins and last-admin rule (D2) | App admins limited to their apps; last admin cannot be removed | Scope checks; `isLastAdmin()` for non-owners (owner overrides); group `app:user-management` = owners + app admins, synced | app-admin tests (break-tested) | ✅ |
 | 21 | API for other apps | Only via service binding; an app sees only its own roles | `AccessApi` entrypoint, app from `ctx.props.app` (set in the caller's deploy config), argument ignored, fail closed without props; no data for unknown/disabled/role-less users | 9 tests (break-tested) | ✅ |
 | 16 | Sign-out | Users can end their session | Link to `/cdn-cgi/access/logout`; ends the session in all Access apps (Cloudflare has no per-app logout) | link test (break-tested) | ✅ |
 

@@ -20,7 +20,7 @@ Central management of users, roles and groups for the apps on the Cloudflare acc
 - [CHANGELOG.md](CHANGELOG.md): change log
 - [CLAUDE.md](CLAUDE.md): instructions for the AI assistant
 
-## Current state (0.5.0)
+## Current state (0.6.0)
 
 Sign-in through Cloudflare Access, owner check, apps, users, invitations with a ready message,
 role changes, removal, user deletion (D5), audit log, Cloudflare Access group sync and seat counter.
@@ -50,37 +50,12 @@ API for other apps (`AccessApi.getAccess`, service binding). Next: cf-test as th
 
 - Identity only from Cloudflare Access: `ctx.access.getIdentity()`, or on preview URLs the verified `Cf-Access-Jwt-Assertion` JWT. Nothing valid → **401**.
 - `ACCESS_AUD` (in `wrangler.jsonc`) must match the Access application's audience; if it is missing, nobody gets in.
-- Owners are listed in `OWNER_EMAILS` (`wrangler.jsonc`, comma-separated). Signed-in non-owners get **403**
-  until app admins exist (PR 4).
-
-## API for other apps
-
-```jsonc
-// In the calling app's wrangler.jsonc (top level AND in "previews": a preview always calls production)
-"services": [{ "binding": "USER_MANAGEMENT", "service": "user-management",
-               "entrypoint": "AccessApi", "props": { "app": "<slug>" } }]
-```
-
-```js
-const access = await env.USER_MANAGEMENT.getAccess(email);
-// { status: "active", roles: ["editor"], displayName, locale }  or  { status: "none", roles: [] }
-```
-
-## Cloudflare Access sync
-
-Production only (`ENVIRONMENT=production` is required in code as well). Needs the secret `CF_API_TOKEN` (an account API token with **only**
-*Access: Groups – Edit*) and the variable `CF_ACCOUNT_ID` (in `wrangler.jsonc`). Previews have neither.
-
-```sh
-npx wrangler secret put CF_API_TOKEN     # production Worker only; never for previews
-```
-
-Per app that requires sign-in, once:
-1. *Link to Access* on the app page → creates the Access group `app:<slug>`.
-2. Add that group to the app's Access policy (Zero Trust → Access → Applications → the app → Policies),
-   next to the *Ylläpitäjät* group.
-
-Public apps (such as cf-test) are not linked.
+- **Owner** (`OWNER_EMAILS`): everything.
+- **App admin** (role *admin* in an app, not disabled): the same pages, limited to their own apps;
+  cannot register apps, link to Access, delete users or remove the last admin of an app (D2).
+- Anyone else: **403**. Pages of other apps or their users: **404**.
+- Access: the group `app:user-management` (owners + every app admin) is kept in sync and must be
+  in the user-management Access policy next to *Ylläpitäjät*.
 
 ## Workflow and deployment
 
