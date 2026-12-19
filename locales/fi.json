@@ -136,5 +136,16 @@
   "audit.action.membership.changed": "Rooli vaihdettiin",
   "audit.action.membership.removed": "Poistettiin sovelluksesta",
   "audit.action.user.deleted": "Käyttäjä poistettiin",
-  "invite.message.bodyNoSignIn": "Hei {name},\n\n{inviter} on kutsunut sinut käyttämään sovellusta {app}.\n\nAvaa sovellus osoitteessa {url}\n\nTerveisin\n{inviter}"
+  "invite.message.bodyNoSignIn": "Hei {name},\n\n{inviter} on kutsunut sinut käyttämään sovellusta {app}.\n\nAvaa sovellus osoitteessa {url}\n\nTerveisin\n{inviter}",
+  "overview.seats": "Access-paikkaa käytössä (ilmaistaso)",
+  "overview.seatsWarning": "Raja lähestyy. Päätä, ostetaanko lisää paikkoja.",
+  "access.failed": "Muutosta ei tehty, koska Cloudflare Accessin päivitys epäonnistui. Mikään ei muuttunut. Yritä hetken päästä uudelleen; jos virhe toistuu, tarkista API-tunnus.",
+  "access.notConfigured": "Access-synkronointi ei ole käytössä tässä ympäristössä (esikatselut eivät muuta oikeita Access-ryhmiä).",
+  "access.link": "Kytke Accessiin",
+  "access.linkIntro": "Kytke vain sovellus, joka vaatii kirjautumisen. Kytkentä luo Access-ryhmän, johon kuuluvat sinä ja kaikki, joilla on rooli tässä sovelluksessa. Julkista sovellusta ei kytketä.",
+  "access.linked": "Sovellus kytkettiin Accessiin.",
+  "access.linkedGroup": "Kytketty. Access-ryhmä: {group}",
+  "access.policyReminder": "Ryhmä {group} on lisättävä kerran sovelluksen Access-sääntöön (Zero Trust → Access → Applications → sovellus → Policies). Ilman sitä ryhmän jäsenet eivät pääse sisään.",
+  "audit.action.app.access_linked": "Kytkettiin Accessiin",
+  "audit.action.access.sync_failed": "Access-päivitys epäonnistui"
 }

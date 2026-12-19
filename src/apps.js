@@ -4,6 +4,7 @@ import { formatDateTime, t } from "./i18n.js";
 import { cleanText } from "./forms.js";
 import { escapeHtml, shell, tr } from "./layout.js";
 import { nowIso } from "./db.js";
+import { groupName, isAccessConfigured } from "./access-sync.js";
 
 // workers.dev subdomain of the Cloudflare account: apps live at https://<slug>.rikman.workers.dev.
 export const WORKERS_SUBDOMAIN = "rikman";
@@ -126,7 +127,7 @@ export function appsPage({ locale, env, apps, form }) {
   });
 }
 
-export function appDetailPage({ locale, env, detail }) {
+export function appDetailPage({ locale, env, detail, done, error }) {
   const s = tr(locale);
   const { app, roles, members } = detail;
   const name = (r) => (locale === "en" ? r.name_en : r.name_fi);
@@ -137,14 +138,25 @@ export function appDetailPage({ locale, env, detail }) {
   const membersHtml = members.length
     ? `<table><thead><tr><th scope="col">${s("users.col.name")}</th><th scope="col">${s("users.col.email")}</th><th scope="col">${s("apps.col.role")}</th><th scope="col">${s("users.col.status")}</th><th scope="col">${s("apps.col.since")}</th></tr></thead><tbody>${memberRows}</tbody></table>`
     : `<p class="empty">${s("apps.members.empty")}</p>`;
+  let accessHtml;
+  if (app.access_group_id) {
+    accessHtml = `<p>${s("access.linkedGroup", { group: groupName(app.slug) })}</p><p class="hint">${s("access.policyReminder", { group: groupName(app.slug) })}</p>`;
+  } else if (isAccessConfigured(env)) {
+    accessHtml = `<p class="hint">${s("access.linkIntro")}</p><form method="post" action="/apps/${escapeHtml(app.slug)}/access"><button type="submit">${s("access.link")}</button></form>`;
+  } else {
+    accessHtml = `<p class="hint">${s("access.notConfigured")}</p>`;
+  }
+  const flash = done === "linked" ? `<div class="alert alert-success" role="status">${s("access.linked")}</div>` : "";
+  const errorHtml = error ? `<div class="alert" role="alert">${s(error)}</div>` : "";
   return shell({
     locale, env, current: "/apps", title: app.name,
     content: `<p class="small"><a href="/apps">← ${s("apps.title")}</a></p>
-<h1>${escapeHtml(app.name)}</h1>
+<h1>${escapeHtml(app.name)}</h1>${flash}${errorHtml}
 <dl class="facts"><dt>${s("apps.col.url")}</dt><dd><a href="${escapeHtml(app.url)}">${escapeHtml(app.url)}</a></dd>
 <dt>${s("apps.col.access")}</dt><dd>${accessStatus(s, app)}</dd>
 <dt>${s("apps.groups")}</dt><dd>${s(app.groups_enabled ? "apps.groups.on" : "apps.groups.off")}</dd>
 <dt>${s("apps.registered")}</dt><dd>${escapeHtml(formatDateTime(app.created_at, locale))}</dd></dl>
+<h2>${s("apps.col.access")}</h2>${accessHtml}
 <h2>${s("apps.members")}</h2>${membersHtml}
 <p><a class="button" href="/users/invite?app=${escapeHtml(app.slug)}">${s("invite.title")}</a></p>
 <h2>${s("apps.roles")}</h2>

@@ -17,7 +17,10 @@
     // Audience tag of the Cloudflare Access application "user-management" (not a secret).
     "ACCESS_AUD": "d5de4f81d4961f8a5280990482f44a32e6b676e63af141718c04387437317370",
     // Zero Trust team domain: issuer and key source for the Access JWT.
-    "ACCESS_TEAM_DOMAIN": "white-tooth-f3ca.cloudflareaccess.com"
+    "ACCESS_TEAM_DOMAIN": "white-tooth-f3ca.cloudflareaccess.com",
+    // Access group sync (SPEC §7). Production only: previews must never change real Access groups,
+    // so they get neither this nor the CF_API_TOKEN secret. Not a secret.
+    "CF_ACCOUNT_ID": "e8f61ae954ab8fbc33e8a008543c10cf"
   },
   "d1_databases": [
     {

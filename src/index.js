@@ -10,7 +10,8 @@ import { escapeHtml, forbiddenPage, html, json, messagePage, redirect, shell, tr
 import { CSS } from "./styles.js";
 import { listUsers, readFilters, usersPage } from "./users.js";
 import { auditPage, auditTable, listAudit, readAuditFilters } from "./audit.js";
-import { parseId } from "./db.js";
+import { AccessSyncError, linkApp, ownerEmails } from "./access-sync.js";
+import { auditStmt, parseId } from "./db.js";
 import { getInvitation, invitationPage, inviteFormPage, inviteUser, validateInvite } from "./invite.js";
 import { APP_JS } from "./script.js";
 import { changeRole, deleteConfirmPage, deleteUser, getUserDetail, removeMembership, userPage } from "./user-detail.js";
@@ -34,18 +35,35 @@ function withSecurityHeaders(response) {
   return r;
 }
 
+// Zero Trust Free allows 50 users; warn from 45 (SPEC §7).
+const SEAT_LIMIT = 50;
+const SEAT_WARNING = 45;
+
+/** Access refused or unreachable: nothing was changed. Log it and tell the user. */
+async function accessFailed({ env, locale, actor, operation, app, err, current }) {
+  await auditStmt(env.DB, {
+    actor: actor.email, action: "access.sync_failed", targetType: "app",
+    details: { operation, app: app ?? null, reason: err.reason },
+  }).run();
+  return html(messagePage({ locale, env, current, message: t(locale, "access.failed") }), 502);
+}
+
 async function overview({ locale, env, actor }) {
   const s = tr(locale);
-  const [counts, latest] = await Promise.all([
+  const [counts, latest, active] = await Promise.all([
     env.DB.prepare("SELECT (SELECT count(*) FROM apps) AS apps, (SELECT count(*) FROM users) AS users").first(),
     listAudit(env.DB, { limit: 5 }),
+    env.DB.prepare("SELECT email FROM users WHERE status != 'disabled'").all(),
   ]);
+  // Seats: every distinct person who can sign in — users (not disabled) and the owners.
+  counts.seats = new Set([...active.results.map((r) => r.email), ...ownerEmails(env)]).size;
   return shell({
     locale, env, current: "/",
     content: `<h1>${s("overview.welcome", { name: actor.name || actor.email })}</h1>
 <p class="muted">${s("overview.signedInAs", { email: actor.email })} <span class="badge">${s("role.owner")}</span></p>
 <div class="kpis"><a class="card kpi" href="/apps"><span class="kpi-value">${counts.apps}</span><span class="kpi-label">${s("overview.apps")}</span></a>
-<a class="card kpi" href="/users"><span class="kpi-value">${counts.users}</span><span class="kpi-label">${s("overview.users")}</span></a></div>
+<a class="card kpi" href="/users"><span class="kpi-value">${counts.users}</span><span class="kpi-label">${s("overview.users")}</span></a>
+<div class="card kpi${counts.seats >= SEAT_WARNING ? " kpi-warning" : ""}"><span class="kpi-value">${counts.seats} / ${SEAT_LIMIT}</span><span class="kpi-label">${s("overview.seats")}</span>${counts.seats >= SEAT_WARNING ? `<span class="kpi-note">${s("overview.seatsWarning")}</span>` : ""}</div></div>
 <h2>${s("overview.latest")}</h2>${auditTable(locale, latest)}<p><a href="/audit">${s("overview.allChanges")}</a></p>`,
   });
 }
@@ -69,7 +87,13 @@ async function postInvite(request, env, actor, locale, apps) {
   const render = (status, formError) =>
     html(inviteFormPage({ locale, env, apps, values, errors, formError }), status);
   if (Object.keys(errors).length) return render(400);
-  const { result, userId } = await inviteUser(env.DB, values, actor.email);
+  let result, userId;
+  try {
+    ({ result, userId } = await inviteUser(env, env.DB, values, actor.email));
+  } catch (err) {
+    if (err instanceof AccessSyncError) return accessFailed({ env, locale, actor, operation: "invite", app: values.app, err, current: "/users" });
+    throw err;
+  }
   if (result === "no-app") return render(400, tr(locale)("invite.error.app"));
   if (result === "no-role") return render(400, tr(locale)("invite.error.role"));
   if (result === "member") {
@@ -125,12 +149,30 @@ export async function handle(request, env, actor) {
     if (method === "POST") return postApp(request, env, actor, locale);
   }
 
+  const linkMatch = pathname.match(/^\/apps\/([a-z0-9-]{1,63})\/access$/);
+  if (linkMatch && method === "POST") {
+    const slug = linkMatch[1];
+    let result;
+    try {
+      result = await linkApp(env, env.DB, slug, actor.email, auditStmt);
+    } catch (err) {
+      if (err instanceof AccessSyncError) return accessFailed({ env, locale, actor, operation: "link", app: slug, err, current: "/apps" });
+      throw err;
+    }
+    if (result === "not-found") return html(messagePage({ locale, env, current: "/apps", message: t(locale, "http.notFound") }), 404);
+    if (result === "not-configured") {
+      const detail = await getApp(env.DB, slug);
+      return html(appDetailPage({ locale, env, detail, error: "access.notConfigured" }), 409);
+    }
+    return redirect(`/apps/${slug}${result === "linked" ? "?done=linked" : ""}`);
+  }
+
   const appMatch = pathname.match(/^\/apps\/([^/]+)$/);
   if (appMatch && isGet) {
     let slug = "";
     try { slug = decodeURIComponent(appMatch[1]); } catch { /* malformed escape → not found */ }
     const detail = isValidSlug(slug) ? await getApp(env.DB, slug) : null;
-    if (detail) return html(appDetailPage({ locale, env, detail }));
+    if (detail) return html(appDetailPage({ locale, env, detail, done: url.searchParams.get("done") }));
     return html(messagePage({ locale, env, current: "/apps", message: t(locale, "http.notFound") }), 404);
   }
 
@@ -165,7 +207,12 @@ export async function handle(request, env, actor) {
       if (!detail) return notFound();
       if (isGet) return html(deleteConfirmPage({ locale, env, user: detail.user, memberships: detail.memberships.length }));
       if (method === "POST") {
-        await deleteUser(env.DB, userId, actor.email);
+        try {
+          await deleteUser(env, env.DB, userId, actor.email);
+        } catch (err) {
+          if (err instanceof AccessSyncError) return accessFailed({ env, locale, actor, operation: "delete", err, current: "/users" });
+          throw err;
+        }
         return redirect("/users?done=deleted");
       }
     }
@@ -173,7 +220,13 @@ export async function handle(request, env, actor) {
     if (appAction && method === "POST") {
       const [, slug, action] = appAction;
       if (action === "remove") {
-        const result = await removeMembership(env.DB, userId, slug, actor.email);
+        let result;
+        try {
+          result = await removeMembership(env, env.DB, userId, slug, actor.email);
+        } catch (err) {
+          if (err instanceof AccessSyncError) return accessFailed({ env, locale, actor, operation: "remove", app: slug, err, current: "/users" });
+          throw err;
+        }
         return result === "removed" ? redirect(`/users/${userId}?done=removed`) : notFound();
       }
       const form = await readForm(request);

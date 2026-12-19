@@ -4,7 +4,7 @@ import { isValidSlug } from "./apps.js";
 import { formatDateTime, t } from "./i18n.js";
 import { escapeHtml, shell, tr } from "./layout.js";
 
-export const ACTIONS = ["app.registered", "user.invited", "membership.added", "membership.changed", "membership.removed", "user.deleted"];
+export const ACTIONS = ["app.registered", "app.access_linked", "access.sync_failed", "user.invited", "membership.added", "membership.changed", "membership.removed", "user.deleted"];
 const PAGE_SIZE = 100;
 
 export function readAuditFilters(searchParams) {
@@ -40,6 +40,8 @@ function describe(locale, entry) {
   const role = (key) => (["viewer", "editor", "admin"].includes(key) ? t(locale, `roles.${key}`) : String(key));
   if (d.from && d.to) return `${role(d.from)} → ${role(d.to)}`;
   if (d.role) return role(d.role);
+  if (d.group) return String(d.group);
+  if (d.operation) return [d.operation, d.app, d.reason].filter(Boolean).join(" · ");
   return "";
 }
 

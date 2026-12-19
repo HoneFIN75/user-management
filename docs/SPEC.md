@@ -62,7 +62,11 @@ Cloudflare account (`*.rikman.workers.dev`).
 
 ## 7. Cloudflare Access sync
 
-- Each registered app has one Access group `app:<slug>` containing every user with any role in it.
+- Each registered app that requires sign-in is *linked* once (button on the app page). Linking creates
+  the Access group `app:<slug>` containing the owners and every user with any role in it.
+  Public apps are not linked.
+- The API token has only *Access: Groups Edit* (decision 2026-12-19, option A). Adding the group to the
+  app's Access policy is a one-off manual step per app. Previews have no token and never change Access.
 - The app's Access policy allows that group (plus the *Ylläpitäjät* admin group).
 - Any change to memberships or group grants updates the Access group in the same request.
   If the Access API call fails, the database change is rolled back and an error is shown
