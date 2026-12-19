@@ -20,16 +20,22 @@ Central management of users, roles and groups for the apps on the Cloudflare acc
 - [CHANGELOG.md](CHANGELOG.md): change log
 - [CLAUDE.md](CLAUDE.md): instructions for the AI assistant
 
-## Current state (0.1.1)
+## Current state (0.2.0)
 
-Skeleton only: sign-in through Cloudflare Access, owner check, overview page, language switch,
-full database schema. Users, apps and roles follow in the next PRs (SPEC §13).
+Sign-in through Cloudflare Access, owner check, apps (register, list, detail), users list with
+search and filters, sign-out link, language switch. Invitations, role changes and the audit-log view
+come next (SPEC §13 step 3, second half); Access sync after that.
 
 | Route | Who | Description |
 |---|---|---|
-| `/` | owner | Overview. `?lang=fi\|en` sets the language |
+| `/` | owner | Overview: number of apps and users |
+| `/apps` | owner | Apps list; `POST` registers an app (identifier, name) |
+| `/apps/<slug>` | owner | App detail: users, roles, Access status |
+| `/users` | owner | Users list; `?q=`, `?status=active\|invited\|expired\|disabled`, `?app=<slug>` |
+| `/cdn-cgi/access/logout` | anyone | Cloudflare Access sign-out (all Access apps at once) |
+| `?lang=fi\|en` on any page | owner | Sets the language and returns to the same page |
 | `/health` | anyone past Access | `{"status":"ok"}` |
-| `/style.css` | anyone past Access | Rikman Base tokens as CSS |
+| `/style.css` | anyone past Access | Rikman Base tokens and components as CSS |
 | anything else | owner: 404, others: 403 | |
 
 ## Authorisation

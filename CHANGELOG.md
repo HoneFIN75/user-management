@@ -4,6 +4,31 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [0.2.0] – 2026-12-19
+
+### Added
+- **Apps** (`/apps`): list with address, user count and Access status; owner registers an app
+  (identifier = Worker name, name). Registration creates the three default roles
+  (*viewer / editor / admin*, names and descriptions in fi + en) and an `app.registered` audit entry
+  in one atomic D1 batch. A duplicate identifier gives 409 and changes nothing.
+- **App detail** (`/apps/<slug>`): address, Access status (*not linked yet* until the Access sync PR),
+  groups on/off, users with role and status, roles with descriptions and user counts.
+- **Users** (`/users`): list with search (name or email), filters by status and app; invitations older
+  than 30 days are shown as *Invitation expired* (D4).
+- **Sign out** link in the navigation: Cloudflare Access logout (`/cdn-cgi/access/logout`),
+  which ends the session in every Access app.
+- Overview shows the number of apps and users.
+- The language switch works on every page and keeps the other query parameters.
+- Rikman Base components in `src/styles.js`: table, form fields, buttons, badges, alerts, KPI cards, filters.
+
+### Security
+- CSRF check for every POST (Origin, or `Sec-Fetch-Site: same-origin` when Origin is `null`).
+- Form bodies limited to 8 KB (413); names must be one line, 1–100 characters; identifiers checked
+  against the Worker-name pattern on the server.
+- Search uses `instr()` instead of `LIKE`: no D1 pattern-length limit, `%` and `_` are plain characters.
+- 23 new tests, including the denied cases for every new route (SPEC §2). Break-tested: CSRF,
+  owner check, audit entry, size limit, sign-out link.
+
 ## [0.1.1] – 2026-12-19
 
 ### Security
