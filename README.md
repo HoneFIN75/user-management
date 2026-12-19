@@ -20,16 +20,18 @@ Central management of users, roles and groups for the apps on the Cloudflare acc
 - [CHANGELOG.md](CHANGELOG.md): change log
 - [CLAUDE.md](CLAUDE.md): instructions for the AI assistant
 
-## Current state (0.3.0)
+## Current state (0.4.0)
 
 Sign-in through Cloudflare Access, owner check, apps, users, invitations with a ready message,
-role changes, removal, user deletion (D5), audit log. Next: Access sync (SPEC §13 step 4).
+role changes, removal, user deletion (D5), audit log, Cloudflare Access group sync and seat counter.
+Next: API for other apps (SPEC §13 step 5).
 
 | Route | Who | Description |
 |---|---|---|
 | `/` | owner | Overview: number of apps and users, latest changes |
 | `/apps` | owner | Apps list; `POST` registers an app (identifier, name) |
 | `/apps/<slug>` | owner | App detail: users, roles, Access status |
+| `POST /apps/<slug>/access` | owner | Link the app to Cloudflare Access (creates the group `app:<slug>`) |
 | `/users` | owner | Users list; `?q=`, `?status=active\|invited\|expired\|disabled`, `?app=<slug>` |
 | `/users/invite` | owner | Invite form (`?app=`, `?email=`, `?name=` prefill); `POST` invites |
 | `/users/<id>` | owner | User page: apps and roles, history |
@@ -50,6 +52,22 @@ role changes, removal, user deletion (D5), audit log. Next: Access sync (SPEC §
 - `ACCESS_AUD` (in `wrangler.jsonc`) must match the Access application's audience; if it is missing, nobody gets in.
 - Owners are listed in `OWNER_EMAILS` (`wrangler.jsonc`, comma-separated). Signed-in non-owners get **403**
   until app admins exist (PR 4).
+
+## Cloudflare Access sync
+
+Production only. Needs the secret `CF_API_TOKEN` (an account API token with **only**
+*Access: Groups – Edit*) and the variable `CF_ACCOUNT_ID` (in `wrangler.jsonc`). Previews have neither.
+
+```sh
+npx wrangler secret put CF_API_TOKEN     # production Worker only; never for previews
+```
+
+Per app that requires sign-in, once:
+1. *Link to Access* on the app page → creates the Access group `app:<slug>`.
+2. Add that group to the app's Access policy (Zero Trust → Access → Applications → the app → Policies),
+   next to the *Ylläpitäjät* group.
+
+Public apps (such as cf-test) are not linked.
 
 ## Workflow and deployment
 

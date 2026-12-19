@@ -1,5 +1,6 @@
 // User page: details, apps and roles, history; change role, remove from app, delete (D5). Owner only for now.
 
+import { syncThenWrite } from "./access-sync.js";
 import { auditStmt, nowIso } from "./db.js";
 import { formatDateTime, t } from "./i18n.js";
 import { escapeHtml, shell, tr } from "./layout.js";
@@ -26,7 +27,8 @@ export async function getUserDetail(db, id) {
 
 async function findMembership(db, userId, slug) {
   return db.prepare(
-    `SELECT m.app_id, r.key FROM memberships m JOIN apps a ON a.id = m.app_id JOIN roles r ON r.id = m.role_id
+    `SELECT m.app_id, r.key, a.slug, a.access_group_id, u.email
+       FROM memberships m JOIN apps a ON a.id = m.app_id JOIN roles r ON r.id = m.role_id JOIN users u ON u.id = m.user_id
       WHERE m.user_id = ? AND a.slug = ?`,
   ).bind(userId, slug).first();
 }
@@ -49,14 +51,15 @@ export async function changeRole(db, userId, slug, roleKey, actorEmail) {
 }
 
 /** Returns "removed" | "not-member". */
-export async function removeMembership(db, userId, slug, actorEmail) {
+export async function removeMembership(env, db, userId, slug, actorEmail) {
   const m = await findMembership(db, userId, slug);
   if (!m) return "not-member";
   const now = nowIso();
-  await db.batch([
+  const access = m.access_group_id ? [{ app: { id: m.app_id, slug: m.slug, access_group_id: m.access_group_id }, remove: m.email }] : [];
+  await syncThenWrite(env, db, access, () => db.batch([
     db.prepare("DELETE FROM memberships WHERE user_id = ? AND app_id = ?").bind(userId, m.app_id),
     auditStmt(db, { at: now, actor: actorEmail, action: "membership.removed", targetType: "user", targetId: userId, appId: m.app_id, details: { app: slug, role: m.key } }),
-  ]);
+  ]));
   return "removed";
 }
 
@@ -64,19 +67,23 @@ export async function removeMembership(db, userId, slug, actorEmail) {
  * Hard delete (D5): user, memberships and group memberships go; audit entries stay but the email
  * (as actor or inside details) becomes deleted-user-<id>. One atomic batch, deletion logged.
  */
-export async function deleteUser(db, userId, actorEmail) {
+export async function deleteUser(env, db, userId, actorEmail) {
   const user = await db.prepare("SELECT email FROM users WHERE id = ?").bind(userId).first();
   if (!user) return "not-found";
   const alias = `deleted-user-${userId}`;
   const memberships = await db.prepare("SELECT count(*) AS n FROM memberships WHERE user_id = ?").bind(userId).first("n");
-  await db.batch([
+  const { results: linked } = await db.prepare(
+    `SELECT a.id, a.slug, a.access_group_id FROM memberships m JOIN apps a ON a.id = m.app_id
+      WHERE m.user_id = ? AND a.access_group_id IS NOT NULL ORDER BY a.id`,
+  ).bind(userId).all();
+  await syncThenWrite(env, db, linked.map((app) => ({ app, remove: user.email })), () => db.batch([
     db.prepare("DELETE FROM memberships WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM group_members WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
     db.prepare("UPDATE audit_log SET actor = ? WHERE actor = ?").bind(alias, user.email),
     db.prepare("UPDATE audit_log SET details = replace(details, ?, ?) WHERE instr(details, ?) > 0").bind(user.email, alias, user.email),
     auditStmt(db, { actor: actorEmail, action: "user.deleted", targetType: "user", targetId: userId, details: { memberships } }),
-  ]);
+  ]));
   return "deleted";
 }
 

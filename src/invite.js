@@ -2,6 +2,7 @@
 // to send from their own email. Owner only for now.
 
 import { isValidSlug } from "./apps.js";
+import { syncThenWrite } from "./access-sync.js";
 import { auditStmt, nowIso } from "./db.js";
 import { cleanText } from "./forms.js";
 import { isSupported, t } from "./i18n.js";
@@ -38,30 +39,32 @@ export function validateInvite(form) {
  * Create the user (or reuse an existing one) and give them the role in the app.
  * Returns { result: "invited" | "added" | "member" | "no-app" | "no-role", userId }.
  */
-export async function inviteUser(db, v, actorEmail) {
-  const app = await db.prepare("SELECT id FROM apps WHERE slug = ?").bind(v.app).first();
+export async function inviteUser(env, db, v, actorEmail) {
+  const app = await db.prepare("SELECT id, slug, access_group_id FROM apps WHERE slug = ?").bind(v.app).first();
   if (!app) return { result: "no-app" };
   const role = await db.prepare("SELECT id FROM roles WHERE app_id = ? AND key = ? AND status = 'approved'")
     .bind(app.id, v.role).first();
   if (!role) return { result: "no-role" };
   const now = nowIso();
   const details = { app: v.app, role: v.role };
+  // Linked apps: the Access group gets the email first; the batch runs only if that worked.
+  const access = app.access_group_id ? [{ app, add: v.email }] : [];
 
   const existing = await db.prepare("SELECT id FROM users WHERE email = ?").bind(v.email).first();
   if (existing) {
     const member = await db.prepare("SELECT 1 FROM memberships WHERE user_id = ? AND app_id = ?")
       .bind(existing.id, app.id).first();
     if (member) return { result: "member", userId: existing.id };
-    await db.batch([
+    await syncThenWrite(env, db, access, () => db.batch([
       db.prepare("INSERT INTO memberships (user_id, app_id, role_id, granted_by, granted_at) VALUES (?, ?, ?, ?, ?)")
         .bind(existing.id, app.id, role.id, actorEmail, now),
       auditStmt(db, { at: now, actor: actorEmail, action: "membership.added", targetType: "user", targetId: existing.id, appId: app.id, details }),
-    ]);
+    ]));
     return { result: "added", userId: existing.id };
   }
 
   const userId = `(SELECT id FROM users WHERE email = ?)`;
-  await db.batch([
+  await syncThenWrite(env, db, access, () => db.batch([
     db.prepare(
       "INSERT INTO users (email, display_name, locale, status, created_at, created_by, invited_at) VALUES (?, ?, ?, 'invited', ?, ?, ?)",
     ).bind(v.email, v.name, v.locale, now, actorEmail, now),
@@ -71,7 +74,7 @@ export async function inviteUser(db, v, actorEmail) {
       `INSERT INTO audit_log (at, actor, action, target_type, target_id, app_id, details)
        VALUES (?, ?, 'user.invited', 'user', ${userId}, ?, ?)`,
     ).bind(now, actorEmail, v.email, app.id, JSON.stringify(details)),
-  ]);
+  ]));
   const created = await db.prepare("SELECT id FROM users WHERE email = ?").bind(v.email).first("id");
   return { result: "invited", userId: created };
 }

@@ -69,6 +69,8 @@ button{font:600 15px/22px var(--font-sans);color:var(--primary-on);background:va
 .kpi{display:flex;flex-direction:column;min-width:10rem;text-decoration:none;color:var(--ink)}
 .kpi-value{font:600 32px/40px var(--font-sans);font-variant-numeric:tabular-nums}
 .kpi-label{color:var(--ink-muted)}
+.kpi-warning{border-color:var(--warning);background:var(--warning-tint)}
+.kpi-note{font-size:13px;line-height:18px;color:var(--warning);margin-top:var(--space-1)}
 .facts{display:grid;grid-template-columns:max-content 1fr;gap:var(--space-2) var(--space-6);margin:var(--space-4) 0}
 .facts dt{color:var(--ink-muted)}
 .facts dd{margin:0}

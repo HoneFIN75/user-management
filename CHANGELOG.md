@@ -4,6 +4,29 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [0.4.0] – 2026-12-19
+
+### Added
+- **Cloudflare Access sync** (SPEC §7): *Link to Access* on the app page creates the Access group
+  `app:<slug>` with the owners and everyone with a role in the app. After that, inviting, adding,
+  removing and deleting users update the group in the same request. Role changes need no update.
+- **Seat counter** on the overview: distinct people who can sign in (users not disabled, plus the owners) against the free limit of 50, warning from 45.
+- Audit events `app.access_linked` and `access.sync_failed`.
+- The invitation message for a linked app now includes the sign-in steps (one-time code).
+
+### Security
+- Access first, database second: if Cloudflare refuses or cannot be reached, nothing is saved and the
+  user sees an error (502). If the database write fails after Access was changed, the groups are put back.
+  A change that touches several apps (deleting a user) reverts the groups already changed.
+- API token `CF_API_TOKEN` as a Worker secret with **only** *Access: Groups Edit* (option A). Adding a
+  group to an app's Access policy is a one-off manual step per app, so the token cannot change apps or policies.
+- Previews have neither the token nor `CF_ACCOUNT_ID`: they can never change real Access groups.
+- Groups always contain the owners, so they are never empty (the API needs at least one rule).
+- API errors are logged with status and error codes only; never the token or emails.
+- 13 new tests with a fake Cloudflare API (no network in tests). Break-tested: revert after database
+  failure, revert after partial Access failure, invitation without sync, owners in the group,
+  configuration check, removal from the group.
+
 ## [0.3.1] – 2026-12-19
 
 ### Fixed

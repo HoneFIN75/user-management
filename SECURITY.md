@@ -2,7 +2,7 @@
 
 Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap · ➖ not yet applicable.
 
-## Review 2026-12-19 (version 0.3.0)
+## Review 2026-12-19 (version 0.4.0)
 
 | # | Area | Requirement | Implementation | Test | Status |
 |---|---|---|---|---|---|
@@ -15,14 +15,15 @@ Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap 
 | 7 | Data integrity | Lowercase unique emails, valid statuses/locales | CHECK and UNIQUE constraints in migration 0001 | lowercase test | ✅ |
 | 8 | Data location | EU | D1 `jurisdiction: eu` | – | ✅ |
 | 9 | Environment separation | Previews never touch production data | Separate preview database | – | ✅ |
-| 10 | Secrets | None in code or repo | No secrets yet; Access API token comes in PR 5 as a Worker secret | – | ✅ |
+| 10 | Secrets | None in code or repo; least privilege | `CF_API_TOKEN` only as a Worker secret (production only), permission *Access: Groups Edit* only; never logged | – | ✅ |
 | 11 | Dependencies / supply chain | Same as template | `npm audit` in CI, Dependabot, SHA-pinned actions, `allowScripts` | CI | ✅ |
 | 12 | CSRF | POST only from same origin | `isSameOrigin()`: Origin must match; `Origin: null` only with `Sec-Fetch-Site: same-origin` | 4 rejected + 1 accepted case (break-tested) | ✅ |
 | 14 | Access in front of the Worker | Production and previews behind Cloudflare Access | Access app `user-management` (destination: the Worker), group *Ylläpitäjät*, OTP or passkey, 24 h session | verified in browser | ✅ |
 | 13 | Audit log | Every change logged in the same request | Every write (`app.registered`, `user.invited`, `membership.added/changed/removed`, `user.deleted`) is in the same atomic D1 batch as the change; details hold no emails | audit tests (break-tested) | ✅ |
 | 15 | Input validation | Server-side checks, size limit | Body ≤ 8 KB (413); identifier = Worker-name pattern; name one line, 1–100 chars; unknown filter values ignored; search with `instr()` (no LIKE patterns) | validation, 413 and filter tests (break-tested) | ✅ |
 | 17 | Personal data deletion (D5) | Hard delete; audit anonymised | User, memberships, group memberships deleted; email in audit actor/details replaced by `deleted-user-<id>`; one batch | deletion test (break-tested) | ✅ |
-| 18 | Access sync | Access and the database never disagree | Not yet: apps are not linked to Access groups, so memberships do not grant access yet; invitation page warns | – | ⚠️ (next PR) |
+| 18 | Access sync | Access and the database never disagree | Access group updated first; database batch only after success; groups reverted if the batch fails or another app's update fails; failures logged as `access.sync_failed`; previews have no token | 13 tests with a fake API (break-tested) | ✅ |
+| 20 | Access policy link | Group must be in the app's Access policy | Manual one-off step per app (token deliberately cannot edit policies); the app page reminds | – | ⚠️ manual |
 | 19 | App admins and last-admin rule (D2) | App admins limited to their apps; last admin cannot be removed | Not yet: only owners can act, and the owner may override D2 anyway | – | ➖ (app-admin PR) |
 | 16 | Sign-out | Users can end their session | Link to `/cdn-cgi/access/logout`; ends the session in all Access apps (Cloudflare has no per-app logout) | link test (break-tested) | ✅ |
 

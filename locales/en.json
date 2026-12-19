@@ -136,5 +136,16 @@
   "audit.action.membership.changed": "Role changed",
   "audit.action.membership.removed": "Removed from app",
   "audit.action.user.deleted": "User deleted",
-  "invite.message.bodyNoSignIn": "Hello {name},\n\n{inviter} has invited you to use {app}.\n\nOpen the app at {url}\n\nBest regards\n{inviter}"
+  "invite.message.bodyNoSignIn": "Hello {name},\n\n{inviter} has invited you to use {app}.\n\nOpen the app at {url}\n\nBest regards\n{inviter}",
+  "overview.seats": "Access seats in use (free plan)",
+  "overview.seatsWarning": "Close to the limit. Decide whether to buy more seats.",
+  "access.failed": "The change was not made because updating Cloudflare Access failed. Nothing was changed. Try again in a moment; if it keeps failing, check the API token.",
+  "access.notConfigured": "Access sync is not enabled in this environment (previews never change real Access groups).",
+  "access.link": "Link to Access",
+  "access.linkIntro": "Link only an app that requires sign-in. Linking creates an Access group holding you and everyone with a role in this app. A public app is not linked.",
+  "access.linked": "The app was linked to Access.",
+  "access.linkedGroup": "Linked. Access group: {group}",
+  "access.policyReminder": "The group {group} must be added once to the app's Access policy (Zero Trust → Access → Applications → the app → Policies). Without it the group's members cannot get in.",
+  "audit.action.app.access_linked": "Linked to Access",
+  "audit.action.access.sync_failed": "Access update failed"
 }
