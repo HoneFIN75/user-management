@@ -4,6 +4,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [0.5.0] – 2026-12-19
+
+### Added
+- **API for other apps** (SPEC §9): service binding entrypoint `AccessApi` with `getAccess(email)`,
+  returning `{ status, roles, displayName, locale }` or `{ status: "none", roles: [] }` (D6).
+  Roles = direct role + roles through groups when the app has groups enabled.
+- The first `getAccess` for an invited user marks them **active** (SPEC §6.4) and logs `user.activated`
+  as `app:<slug>`; `last_seen_at` is refreshed at most once an hour (keeps D1 writes low).
+
+### Security
+- The calling app is identified only by the binding's `props.app`, set in that app's configuration
+  (only someone who can deploy it can set it). An app name given as an argument is ignored, so an app
+  cannot read another app's roles. Missing or invalid `props.app` → error (fail closed).
+- Unknown, disabled or role-less users get no name or language back.
+- 9 new tests. Break-tested: props only, fail closed, disabled user, groups only when enabled,
+  activation only for invited users, `last_seen_at` throttle.
+
 ## [0.4.0] – 2026-12-19
 
 ### Added

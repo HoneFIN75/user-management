@@ -20,11 +20,11 @@ Central management of users, roles and groups for the apps on the Cloudflare acc
 - [CHANGELOG.md](CHANGELOG.md): change log
 - [CLAUDE.md](CLAUDE.md): instructions for the AI assistant
 
-## Current state (0.4.0)
+## Current state (0.5.0)
 
 Sign-in through Cloudflare Access, owner check, apps, users, invitations with a ready message,
 role changes, removal, user deletion (D5), audit log, Cloudflare Access group sync and seat counter.
-Next: API for other apps (SPEC §13 step 5).
+API for other apps (`AccessApi.getAccess`, service binding). Next: cf-test as the first client.
 
 | Route | Who | Description |
 |---|---|---|
@@ -52,6 +52,19 @@ Next: API for other apps (SPEC §13 step 5).
 - `ACCESS_AUD` (in `wrangler.jsonc`) must match the Access application's audience; if it is missing, nobody gets in.
 - Owners are listed in `OWNER_EMAILS` (`wrangler.jsonc`, comma-separated). Signed-in non-owners get **403**
   until app admins exist (PR 4).
+
+## API for other apps
+
+```jsonc
+// In the calling app's wrangler.jsonc (top level AND in "previews": a preview always calls production)
+"services": [{ "binding": "USER_MANAGEMENT", "service": "user-management",
+               "entrypoint": "AccessApi", "props": { "app": "<slug>" } }]
+```
+
+```js
+const access = await env.USER_MANAGEMENT.getAccess(email);
+// { status: "active", roles: ["editor"], displayName, locale }  or  { status: "none", roles: [] }
+```
 
 ## Cloudflare Access sync
 

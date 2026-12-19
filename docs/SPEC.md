@@ -87,11 +87,16 @@ Cloudflare account (`*.rikman.workers.dev`).
 
 ## 9. API for other apps (service binding RPC)
 
-Other Workers bind to user-management with a service binding (no public endpoint, no cost):
+Other Workers bind to the `AccessApi` entrypoint with a service binding (no public endpoint, no cost):
+
+```jsonc
+"services": [{ "binding": "USER_MANAGEMENT", "service": "user-management",
+               "entrypoint": "AccessApi", "props": { "app": "<slug>" } }]
+```
 
 | Method | Returns |
 |---|---|
-| `getAccess(email, appSlug)` | `{ status, roles: ["editor", …], displayName, locale }` or `{ status: "none", roles: [] }` (D6) |
+| `getAccess(email)` | `{ status, roles: ["editor", …], displayName, locale }` or `{ status: "none", roles: [] }` (D6). The app is identified by the binding's `props.app`, never by an argument. |
 | `proposeRole(appSlug, proposal)` | `{ id, status: "pending" }` or a validation error |
 
 Note: a *Preview* of another app always calls the **production** user-management

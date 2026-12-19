@@ -8,6 +8,8 @@ import { isSameOrigin, readForm } from "./forms.js";
 import { isSupported, langCookie, resolveLocale, t } from "./i18n.js";
 import { escapeHtml, forbiddenPage, html, json, messagePage, redirect, shell, tr } from "./layout.js";
 import { CSS } from "./styles.js";
+import { WorkerEntrypoint } from "cloudflare:workers";
+import { getAccessFor } from "./access-api.js";
 import { listUsers, readFilters, usersPage } from "./users.js";
 import { auditPage, auditTable, listAudit, readAuditFilters } from "./audit.js";
 import { AccessSyncError, linkApp, ownerEmails } from "./access-sync.js";
@@ -273,3 +275,18 @@ export default {
     }
   },
 };
+
+/**
+ * Service binding entrypoint for other apps (SPEC §9). Bind it in the calling app's wrangler.jsonc:
+ *   "services": [{ "binding": "USER_MANAGEMENT", "service": "user-management",
+ *                  "entrypoint": "AccessApi", "props": { "app": "<slug>" } }]
+ * The app is taken from props only; any app name given as an argument is ignored.
+ */
+export class AccessApi extends WorkerEntrypoint {
+  async getAccess(email) {
+    const app = this.ctx?.props?.app;
+    if (!isValidSlug(app)) throw new Error("AccessApi: the service binding must set props.app to the calling app's identifier");
+    return getAccessFor(this.env.DB, app, email);
+  }
+}
+

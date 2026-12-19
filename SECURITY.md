@@ -2,7 +2,7 @@
 
 Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap · ➖ not yet applicable.
 
-## Review 2026-12-19 (version 0.4.0)
+## Review 2026-12-19 (version 0.5.0)
 
 | # | Area | Requirement | Implementation | Test | Status |
 |---|---|---|---|---|---|
@@ -25,6 +25,7 @@ Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap 
 | 18 | Access sync | Access and the database never disagree | Access group updated first; database batch only after success; groups reverted if the batch fails or another app's update fails; failures logged as `access.sync_failed`; previews: no token and code requires `ENVIRONMENT=production` | 13 tests with a fake API (break-tested) | ✅ |
 | 20 | Access policy link | Group must be in the app's Access policy | Manual one-off step per app (token deliberately cannot edit policies); the app page reminds | – | ⚠️ manual |
 | 19 | App admins and last-admin rule (D2) | App admins limited to their apps; last admin cannot be removed | Not yet: only owners can act, and the owner may override D2 anyway | – | ➖ (app-admin PR) |
+| 21 | API for other apps | Only via service binding; an app sees only its own roles | `AccessApi` entrypoint, app from `ctx.props.app` (set in the caller's deploy config), argument ignored, fail closed without props; no data for unknown/disabled/role-less users | 9 tests (break-tested) | ✅ |
 | 16 | Sign-out | Users can end their session | Link to `/cdn-cgi/access/logout`; ends the session in all Access apps (Cloudflare has no per-app logout) | link test (break-tested) | ✅ |
 
 ### Finding 0.1.1: preview URLs get no ctx.access
