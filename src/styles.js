@@ -29,7 +29,7 @@ a{color:var(--primary)}
 .rail .brand{font:600 18px/26px var(--font-sans);margin:0 0 var(--space-4)}
 .rail a{display:block;padding:var(--space-2) var(--space-3);border-radius:var(--radius-md);color:var(--ink);text-decoration:none}
 .rail a[aria-current="page"]{background:var(--primary-tint);font-weight:600}
-.rail .lang{margin-top:auto;font-size:13px;line-height:18px;color:var(--ink-muted)}
+.rail .lang{font-size:13px;line-height:18px;color:var(--ink-muted)}
 .rail .lang a{display:inline;padding:0;color:var(--primary)}
 .rail .lang a[aria-current="true"]{color:var(--ink);font-weight:600;text-decoration:none}
 main{padding:var(--space-8);max-width:72rem}
@@ -41,5 +41,36 @@ h2{font:600 18px/26px var(--font-sans);margin:var(--space-6) 0 var(--space-3)}
 .env{background:var(--warning-tint);color:var(--ink);padding:var(--space-1) var(--space-3);border-radius:var(--radius-sm);display:inline-block;font-size:13px;margin-bottom:var(--space-4)}
 .badge{display:inline-block;padding:0 var(--space-2);border-radius:var(--radius-full);font-size:13px;line-height:22px;background:var(--primary-tint);color:var(--ink)}
 .notice{background:var(--danger-tint);border-radius:var(--radius-md);padding:var(--space-4);max-width:40rem}
+.rail-end{margin-top:auto;display:flex;flex-direction:column;gap:var(--space-2)}
+.rail .rail-end .lang{margin-top:0}
+.badge-success{background:var(--success-tint);color:var(--success)}
+.badge-warning{background:var(--warning-tint);color:var(--warning)}
+.badge-danger{background:var(--danger-tint);color:var(--danger)}
+code{font:400 13px/18px var(--font-mono);background:var(--surface-sunken);padding:0 var(--space-1);border-radius:var(--radius-sm)}
+table{width:100%;border-collapse:collapse;background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius-md);overflow:hidden;margin-bottom:var(--space-6)}
+th,td{text-align:left;padding:var(--space-2) var(--space-3);border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:13px;line-height:18px;font-weight:600;color:var(--ink-muted);background:var(--surface-sunken)}
+tbody tr:last-child td{border-bottom:0}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.empty{color:var(--ink-muted);background:var(--surface-raised);border:1px dashed var(--border);border-radius:var(--radius-md);padding:var(--space-6);text-align:center}
+.form{max-width:36rem;margin-top:var(--space-6)}
+.form h2{margin-top:0}
+.field{display:flex;flex-direction:column;gap:var(--space-1);margin-bottom:var(--space-4)}
+label{font-weight:600}
+.hint{margin:0;font-size:13px;line-height:18px;color:var(--ink-muted)}
+input,select{font:inherit;color:var(--ink);background:var(--surface-raised);border:1px solid var(--border-control);border-radius:var(--radius-md);padding:var(--space-2) var(--space-3);min-height:40px}
+input[aria-invalid="true"]{border-color:var(--danger)}
+.error{margin:0;color:var(--danger);font-size:13px;line-height:18px}
+button{font:600 15px/22px var(--font-sans);color:var(--primary-on);background:var(--primary);border:0;border-radius:var(--radius-md);padding:var(--space-2) var(--space-4);min-height:40px;cursor:pointer}
+.alert{background:var(--danger-tint);color:var(--ink);border-left:4px solid var(--danger);border-radius:var(--radius-sm);padding:var(--space-3) var(--space-4);margin-top:var(--space-6);max-width:36rem}
+.filters{display:flex;flex-wrap:wrap;gap:var(--space-3);align-items:flex-end;margin:var(--space-4) 0}
+.filters .field{margin-bottom:0}
+.kpis{display:flex;flex-wrap:wrap;gap:var(--space-4);margin:var(--space-6) 0}
+.kpi{display:flex;flex-direction:column;min-width:10rem;text-decoration:none;color:var(--ink)}
+.kpi-value{font:600 32px/40px var(--font-sans);font-variant-numeric:tabular-nums}
+.kpi-label{color:var(--ink-muted)}
+.facts{display:grid;grid-template-columns:max-content 1fr;gap:var(--space-2) var(--space-6);margin:var(--space-4) 0}
+.facts dt{color:var(--ink-muted)}
+.facts dd{margin:0}
 .notice h1{color:var(--danger)}
 @media (max-width:720px){.layout{grid-template-columns:1fr}.rail{flex-direction:row;flex-wrap:wrap;align-items:center}.rail .brand{margin:0 var(--space-4) 0 0}.rail .lang{margin:0 0 0 auto}main{padding:var(--space-4)}}`;

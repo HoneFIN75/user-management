@@ -2,9 +2,15 @@
 // Flow: identity (Access) → authorisation → routing → HTML response.
 // Specification: docs/SPEC.md. Security principles: SECURITY.md.
 
+import { appDetailPage, appsPage, getApp, isValidSlug, listApps, registerApp, validateApp } from "./apps.js";
 import { getActor, isOwner } from "./auth.js";
+import { isSameOrigin, readForm } from "./forms.js";
 import { isSupported, langCookie, resolveLocale, t } from "./i18n.js";
+import { escapeHtml, forbiddenPage, html, json, messagePage, redirect, shell, tr } from "./layout.js";
 import { CSS } from "./styles.js";
+import { listUsers, readFilters, usersPage } from "./users.js";
+
+export { escapeHtml };
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy":
@@ -16,85 +22,37 @@ const SECURITY_HEADERS = {
   "Cross-Origin-Opener-Policy": "same-origin",
 };
 
-/** Escape text for HTML (XSS protection). All data and translated text goes through this. */
-export function escapeHtml(value) {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
-}
-
 function withSecurityHeaders(response) {
   const r = new Response(response.body, response);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) r.headers.set(k, v);
   return r;
 }
 
-function html(body, status = 200) {
-  return new Response(body, {
-    status,
-    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
-  });
-}
-
-function json(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" },
-  });
-}
-
-function redirect(location, extraHeaders = {}) {
-  return new Response(null, { status: 303, headers: { Location: location, ...extraHeaders } });
-}
-
-function document({ locale, title, body }) {
-  return `<!doctype html>
-<html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escapeHtml(title)}</title><link rel="stylesheet" href="/style.css"></head>
-<body>${body}</body></html>`;
-}
-
-function languageSwitch(locale) {
-  const link = (code, label) =>
-    `<a href="?lang=${code}" lang="${code}"${code === locale ? ' aria-current="true"' : ""}>${label}</a>`;
-  return `<div class="lang" role="group" aria-label="${escapeHtml(t(locale, "lang.switch"))}">${link("fi", "Suomi")} | ${link("en", "English")}</div>`;
-}
-
-function shell({ locale, env, current, content }) {
-  const tr = (k, p) => escapeHtml(t(locale, k, p));
-  const nav = [["/", "nav.overview"]]
-    .map(([href, key]) => `<a href="${href}"${href === current ? ' aria-current="page"' : ""}>${tr(key)}</a>`)
-    .join("");
-  const envHtml = env.ENVIRONMENT && env.ENVIRONMENT !== "production"
-    ? `<p class="env">${tr("env.label", { env: env.ENVIRONMENT })}</p>` : "";
-  return document({
-    locale,
-    title: t(locale, "app.title"),
-    body: `<div class="layout"><nav class="rail" aria-label="${tr("nav.label")}"><p class="brand">${tr("app.title")}</p>${nav}${languageSwitch(locale)}</nav>
-<main>${envHtml}${content}</main></div>`,
-  });
-}
-
-function forbiddenPage(locale) {
-  const tr = (k) => escapeHtml(t(locale, k));
-  return document({
-    locale,
-    title: t(locale, "http.forbiddenTitle"),
-    body: `<main><div class="notice" role="alert"><h1>${tr("http.forbiddenTitle")}</h1><p>${tr("http.forbidden")}</p></div>${languageSwitch(locale)}</main>`,
-  });
-}
-
-function overview({ locale, env, actor }) {
-  const tr = (k, p) => escapeHtml(t(locale, k, p));
+async function overview({ locale, env, actor }) {
+  const s = tr(locale);
+  const counts = await env.DB.prepare(
+    "SELECT (SELECT count(*) FROM apps) AS apps, (SELECT count(*) FROM users) AS users",
+  ).first();
   return shell({
     locale, env, current: "/",
-    content: `<h1>${tr("overview.welcome", { name: actor.name || actor.email })}</h1>
-<p class="muted">${tr("overview.signedInAs", { email: actor.email })} <span class="badge">${tr("role.owner")}</span></p>
-<div class="card"><p>${tr("overview.nextSteps")}</p></div>`,
+    content: `<h1>${s("overview.welcome", { name: actor.name || actor.email })}</h1>
+<p class="muted">${s("overview.signedInAs", { email: actor.email })} <span class="badge">${s("role.owner")}</span></p>
+<div class="kpis"><a class="card kpi" href="/apps"><span class="kpi-value">${counts.apps}</span><span class="kpi-label">${s("overview.apps")}</span></a>
+<a class="card kpi" href="/users"><span class="kpi-value">${counts.users}</span><span class="kpi-label">${s("overview.users")}</span></a></div>
+<p class="muted">${s("overview.nextSteps")}</p>`,
   });
+}
+
+async function postApp(request, env, actor, locale) {
+  const form = await readForm(request);
+  if (!form) return html(t(locale, "http.tooLarge"), 413);
+  const { values, errors } = validateApp(form);
+  const render = async (status, extra = {}) =>
+    html(appsPage({ locale, env, apps: await listApps(env.DB), form: { values, errors, ...extra } }), status);
+  if (Object.keys(errors).length) return render(400);
+  const result = await registerApp(env.DB, values, actor.email);
+  if (result === "exists") return render(409, { formError: "apps.error.exists" });
+  return redirect(`/apps/${values.slug}`);
 }
 
 /**
@@ -105,6 +63,7 @@ export async function handle(request, env, actor) {
   const url = new URL(request.url);
   const { pathname } = url;
   const method = request.method;
+  const isGet = method === "GET" || method === "HEAD";
   const locale = resolveLocale(request);
 
   // Routes that need no identity.
@@ -119,12 +78,40 @@ export async function handle(request, env, actor) {
   if (!actor) return html(t(locale, "http.unauthorized"), 401);
   if (!isOwner(actor, env)) return html(forbiddenPage(locale), 403);
 
-  if (pathname === "/" && (method === "GET" || method === "HEAD")) {
-    const lang = url.searchParams.get("lang");
-    if (lang && isSupported(lang)) {
-      return redirect(new URL("/", request.url).toString(), { "Set-Cookie": langCookie(lang) });
-    }
-    return html(overview({ locale, env, actor }));
+  // Language switch works on every page: set the cookie and come back without ?lang.
+  const lang = url.searchParams.get("lang");
+  if (isGet && lang && isSupported(lang)) {
+    const back = new URL(url);
+    back.searchParams.delete("lang");
+    return redirect(back.toString(), { "Set-Cookie": langCookie(lang) });
+  }
+
+  if (method === "POST" && !isSameOrigin(request)) return html(t(locale, "http.badOrigin"), 403);
+
+  if (pathname === "/" && isGet) return html(await overview({ locale, env, actor }));
+
+  if (pathname === "/apps") {
+    if (isGet) return html(appsPage({ locale, env, apps: await listApps(env.DB) }));
+    if (method === "POST") return postApp(request, env, actor, locale);
+  }
+
+  const appMatch = pathname.match(/^\/apps\/([^/]+)$/);
+  if (appMatch && isGet) {
+    let slug = "";
+    try { slug = decodeURIComponent(appMatch[1]); } catch { /* malformed escape → not found */ }
+    const detail = isValidSlug(slug) ? await getApp(env.DB, slug) : null;
+    if (detail) return html(appDetailPage({ locale, env, detail }));
+    return html(messagePage({ locale, env, current: "/apps", message: t(locale, "http.notFound") }), 404);
+  }
+
+  if (pathname === "/users" && isGet) {
+    const filters = readFilters(url.searchParams);
+    const [users, apps, total] = await Promise.all([
+      listUsers(env.DB, filters),
+      listApps(env.DB),
+      env.DB.prepare("SELECT count(*) AS n FROM users").first("n"),
+    ]);
+    return html(usersPage({ locale, env, users, filters, apps, total }));
   }
 
   return html(t(locale, "http.notFound"), 404);

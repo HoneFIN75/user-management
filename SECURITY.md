@@ -2,7 +2,7 @@
 
 Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap · ➖ not yet applicable.
 
-## Review 2026-12-19 (version 0.1.1)
+## Review 2026-12-19 (version 0.2.0)
 
 | # | Area | Requirement | Implementation | Test | Status |
 |---|---|---|---|---|---|
@@ -17,9 +17,11 @@ Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap 
 | 9 | Environment separation | Previews never touch production data | Separate preview database | – | ✅ |
 | 10 | Secrets | None in code or repo | No secrets yet; Access API token comes in PR 5 as a Worker secret | – | ✅ |
 | 11 | Dependencies / supply chain | Same as template | `npm audit` in CI, Dependabot, SHA-pinned actions, `allowScripts` | CI | ✅ |
-| 12 | CSRF | POST only from same origin | No POST routes yet | – | ➖ (PR 4) |
+| 12 | CSRF | POST only from same origin | `isSameOrigin()`: Origin must match; `Origin: null` only with `Sec-Fetch-Site: same-origin` | 4 rejected + 1 accepted case (break-tested) | ✅ |
 | 14 | Access in front of the Worker | Production and previews behind Cloudflare Access | Access app `user-management` (destination: the Worker), group *Ylläpitäjät*, OTP or passkey, 24 h session | verified in browser | ✅ |
-| 13 | Audit log | Every change logged | Table exists; no writes yet | – | ➖ (PR 4) |
+| 13 | Audit log | Every change logged in the same request | App registration writes `app.registered` in the same atomic batch | audit test (break-tested) | ✅ |
+| 15 | Input validation | Server-side checks, size limit | Body ≤ 8 KB (413); identifier = Worker-name pattern; name one line, 1–100 chars; unknown filter values ignored; search with `instr()` (no LIKE patterns) | validation, 413 and filter tests (break-tested) | ✅ |
+| 16 | Sign-out | Users can end their session | Link to `/cdn-cgi/access/logout`; ends the session in all Access apps (Cloudflare has no per-app logout) | link test (break-tested) | ✅ |
 
 ### Finding 0.1.1: preview URLs get no ctx.access
 
