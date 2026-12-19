@@ -15,7 +15,9 @@
     // Comma-separated owner emails (not a secret). Owners can manage everything.
     "OWNER_EMAILS": "tuomo.rikman@gmail.com",
     // Audience tag of the Cloudflare Access application "user-management" (not a secret).
-    "ACCESS_AUD": "d5de4f81d4961f8a5280990482f44a32e6b676e63af141718c04387437317370"
+    "ACCESS_AUD": "d5de4f81d4961f8a5280990482f44a32e6b676e63af141718c04387437317370",
+    // Zero Trust team domain: issuer and key source for the Access JWT.
+    "ACCESS_TEAM_DOMAIN": "white-tooth-f3ca.cloudflareaccess.com"
   },
   "d1_databases": [
     {
@@ -31,7 +33,8 @@
     "vars": {
       "ENVIRONMENT": "preview",
       "OWNER_EMAILS": "tuomo.rikman@gmail.com",
-      "ACCESS_AUD": "d5de4f81d4961f8a5280990482f44a32e6b676e63af141718c04387437317370"
+      "ACCESS_AUD": "d5de4f81d4961f8a5280990482f44a32e6b676e63af141718c04387437317370",
+      "ACCESS_TEAM_DOMAIN": "white-tooth-f3ca.cloudflareaccess.com"
     },
     "d1_databases": [
       {

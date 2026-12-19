@@ -6,7 +6,7 @@ Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap 
 
 | # | Area | Requirement | Implementation | Test | Status |
 |---|---|---|---|---|---|
-| 1 | Authentication | Only Cloudflare Access identities; fail closed | `getActor()` reads `ctx.access.getIdentity()`; no Access, no email or error → null → 401 | `getActor()` tests, 401 test | ✅ |
+| 1 | Authentication | Only Cloudflare Access identities; fail closed | `getActor()`: `ctx.access.getIdentity()`, else the `Cf-Access-Jwt-Assertion` JWT verified with `jose` (team keys, issuer, audience, expiry, RS256); anything else → null → 401 | `getActor()` tests incl. forged/expired/foreign JWTs (break-tested) | ✅ |
 | 2 | Access audience | Token must belong to this Access application | `ACCESS_AUD` required and compared; missing → fail closed | 3 audience tests | ✅ |
 | 3 | Authorisation | Only owners until app admins exist; checked on every request | `isOwner()` from `OWNER_EMAILS`, before routing | 403 / 404 tests (break-tested) | ✅ |
 | 4 | Route discovery | Non-owners cannot probe which paths exist | 403 before routing | unknown-path test | ✅ |
@@ -20,6 +20,13 @@ Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap 
 | 12 | CSRF | POST only from same origin | No POST routes yet | – | ➖ (PR 4) |
 | 14 | Access in front of the Worker | Production and previews behind Cloudflare Access | Access app `user-management` (destination: the Worker), group *Ylläpitäjät*, OTP or passkey, 24 h session | verified in browser | ✅ |
 | 13 | Audit log | Every change logged | Table exists; no writes yet | – | ➖ (PR 4) |
+
+### Finding 0.1.1: preview URLs get no ctx.access
+
+On the preview URL Access let the user in, but the Worker received no `ctx.access`
+(log: `auth.rejected reason=no_access_context`); production did. The Cloudflare docs do not mention this.
+Fix: verify the `Cf-Access-Jwt-Assertion` header ourselves (the documented alternative) when
+`ctx.access` is missing. Rejections are logged with a reason, never with an email.
 
 ### Incident 0.1.0: deployed before Access protection
 

@@ -34,7 +34,7 @@ full database schema. Users, apps and roles follow in the next PRs (SPEC §13).
 
 ## Authorisation
 
-- Identity only from `ctx.access.getIdentity()` (Cloudflare Access). No Access → **401**.
+- Identity only from Cloudflare Access: `ctx.access.getIdentity()`, or on preview URLs the verified `Cf-Access-Jwt-Assertion` JWT. Nothing valid → **401**.
 - `ACCESS_AUD` (in `wrangler.jsonc`) must match the Access application's audience; if it is missing, nobody gets in.
 - Owners are listed in `OWNER_EMAILS` (`wrangler.jsonc`, comma-separated). Signed-in non-owners get **403**
   until app admins exist (PR 4).

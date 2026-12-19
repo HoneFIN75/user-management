@@ -133,7 +133,7 @@ export async function handle(request, env, actor) {
 export default {
   async fetch(request, env, ctx) {
     try {
-      const actor = await getActor(ctx, env);
+      const actor = await getActor(ctx, env, undefined, { request });
       return withSecurityHeaders(await handle(request, env, actor));
     } catch (err) {
       // Details go to the log; the user only sees a generic error.
