@@ -49,7 +49,7 @@ export async function listUsers(db, filters) {
 
 const STATUS_BADGE = { active: "badge-success", invited: "", expired: "badge-warning", disabled: "badge-danger" };
 
-export function usersPage({ locale, env, users, filters, apps, total }) {
+export function usersPage({ locale, env, users, filters, apps, total, done }) {
   const s = tr(locale);
   const option = (value, label, selected) =>
     `<option value="${escapeHtml(value)}"${value === selected ? " selected" : ""}>${label}</option>`;
@@ -58,7 +58,7 @@ export function usersPage({ locale, env, users, filters, apps, total }) {
 <div class="field"><label for="status">${s("users.filter.status")}</label><select id="status" name="status">${option("", s("users.filter.all"), filters.status)}${STATUS_FILTERS.map((v) => option(v, s(`status.${v}`), filters.status)).join("")}</select></div>
 <div class="field"><label for="app">${s("users.filter.app")}</label><select id="app" name="app">${option("", s("users.filter.all"), filters.app)}${apps.map((a) => option(a.slug, escapeHtml(a.name), filters.app)).join("")}</select></div>
 <button type="submit">${s("users.filter.apply")}</button></form>`;
-  const rows = users.map((u) => `<tr><td>${escapeHtml(u.display_name)}</td><td>${escapeHtml(u.email)}</td>
+  const rows = users.map((u) => `<tr><td><a href="/users/${u.id}">${escapeHtml(u.display_name)}</a></td><td>${escapeHtml(u.email)}</td>
 <td><span class="badge ${STATUS_BADGE[u.shown_status] ?? ""}">${s(`status.${u.shown_status}`)}</span></td>
 <td>${escapeHtml(u.apps ?? "–")}</td><td>${u.last_seen_at ? escapeHtml(formatDateTime(u.last_seen_at, locale)) : "–"}</td></tr>`).join("");
   let body;
@@ -70,6 +70,6 @@ export function usersPage({ locale, env, users, filters, apps, total }) {
   }
   return shell({
     locale, env, current: "/users", title: t(locale, "users.title"),
-    content: `<h1>${s("users.title")}</h1><p class="muted">${s("users.inviteLater")}</p>${filtersForm}${body}`,
+    content: `<div class="page-head"><h1>${s("users.title")}</h1><a class="button" href="/users/invite">${s("invite.title")}</a></div>${done === "deleted" ? `<div class="alert alert-success" role="status">${s("user.done.deleted")}</div>` : ""}${filtersForm}${body}`,
   });
 }

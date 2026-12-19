@@ -9,12 +9,18 @@ import { isSupported, langCookie, resolveLocale, t } from "./i18n.js";
 import { escapeHtml, forbiddenPage, html, json, messagePage, redirect, shell, tr } from "./layout.js";
 import { CSS } from "./styles.js";
 import { listUsers, readFilters, usersPage } from "./users.js";
+import { auditPage, auditTable, listAudit, readAuditFilters } from "./audit.js";
+import { parseId } from "./db.js";
+import { getInvitation, invitationPage, inviteFormPage, inviteUser, validateInvite } from "./invite.js";
+import { APP_JS } from "./script.js";
+import { changeRole, deleteConfirmPage, deleteUser, getUserDetail, removeMembership, userPage } from "./user-detail.js";
 
 export { escapeHtml };
 
 const SECURITY_HEADERS = {
   "Content-Security-Policy":
-    "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+    // script-src 'self': only our own /app.js (copy button); no inline scripts.
+    "default-src 'none'; script-src 'self'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
   "X-Content-Type-Options": "nosniff",
   // same-origin, never no-referrer: our own forms must send a real Origin header (see cf-test incident 0.1.0).
   "Referrer-Policy": "same-origin",
@@ -30,16 +36,17 @@ function withSecurityHeaders(response) {
 
 async function overview({ locale, env, actor }) {
   const s = tr(locale);
-  const counts = await env.DB.prepare(
-    "SELECT (SELECT count(*) FROM apps) AS apps, (SELECT count(*) FROM users) AS users",
-  ).first();
+  const [counts, latest] = await Promise.all([
+    env.DB.prepare("SELECT (SELECT count(*) FROM apps) AS apps, (SELECT count(*) FROM users) AS users").first(),
+    listAudit(env.DB, { limit: 5 }),
+  ]);
   return shell({
     locale, env, current: "/",
     content: `<h1>${s("overview.welcome", { name: actor.name || actor.email })}</h1>
 <p class="muted">${s("overview.signedInAs", { email: actor.email })} <span class="badge">${s("role.owner")}</span></p>
 <div class="kpis"><a class="card kpi" href="/apps"><span class="kpi-value">${counts.apps}</span><span class="kpi-label">${s("overview.apps")}</span></a>
 <a class="card kpi" href="/users"><span class="kpi-value">${counts.users}</span><span class="kpi-label">${s("overview.users")}</span></a></div>
-<p class="muted">${s("overview.nextSteps")}</p>`,
+<h2>${s("overview.latest")}</h2>${auditTable(locale, latest)}<p><a href="/audit">${s("overview.allChanges")}</a></p>`,
   });
 }
 
@@ -53,6 +60,23 @@ async function postApp(request, env, actor, locale) {
   const result = await registerApp(env.DB, values, actor.email);
   if (result === "exists") return render(409, { formError: "apps.error.exists" });
   return redirect(`/apps/${values.slug}`);
+}
+
+async function postInvite(request, env, actor, locale, apps) {
+  const form = await readForm(request);
+  if (!form) return html(t(locale, "http.tooLarge"), 413);
+  const { values, errors } = validateInvite(form);
+  const render = (status, formError) =>
+    html(inviteFormPage({ locale, env, apps, values, errors, formError }), status);
+  if (Object.keys(errors).length) return render(400);
+  const { result, userId } = await inviteUser(env.DB, values, actor.email);
+  if (result === "no-app") return render(400, tr(locale)("invite.error.app"));
+  if (result === "no-role") return render(400, tr(locale)("invite.error.role"));
+  if (result === "member") {
+    const s = tr(locale);
+    return render(409, `${s("invite.error.member")} <a href="/users/${userId}">${s("invite.openUser")}</a>`);
+  }
+  return redirect(`/users/${userId}/invitation/${values.app}`);
 }
 
 /**
@@ -71,6 +95,12 @@ export async function handle(request, env, actor) {
   if (pathname === "/style.css" && method === "GET") {
     return new Response(CSS, {
       headers: { "Content-Type": "text/css; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+    });
+  }
+
+  if (pathname === "/app.js" && method === "GET") {
+    return new Response(APP_JS, {
+      headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "public, max-age=3600" },
     });
   }
 
@@ -104,6 +134,67 @@ export async function handle(request, env, actor) {
     return html(messagePage({ locale, env, current: "/apps", message: t(locale, "http.notFound") }), 404);
   }
 
+  if (pathname === "/users/invite") {
+    const apps = await listApps(env.DB);
+    if (isGet) {
+      const q = url.searchParams;
+      const values = { app: q.get("app") ?? "", email: q.get("email") ?? "", name: q.get("name") ?? "" };
+      return html(inviteFormPage({ locale, env, apps, values }));
+    }
+    if (method === "POST") return postInvite(request, env, actor, locale, apps);
+  }
+
+  const userMatch = pathname.match(/^\/users\/([^/]+)(?:\/(.+))?$/);
+  if (userMatch) {
+    const userId = parseId(userMatch[1]);
+    const rest = userMatch[2] ?? "";
+    const notFound = () => html(messagePage({ locale, env, current: "/users", message: t(locale, "http.notFound") }), 404);
+    if (!userId) return notFound();
+
+    if (rest === "" && isGet) {
+      const detail = await getUserDetail(env.DB, userId);
+      return detail ? html(userPage({ locale, env, detail, done: url.searchParams.get("done") })) : notFound();
+    }
+    const inv = rest.match(/^invitation\/([a-z0-9-]{1,63})$/);
+    if (inv && isGet) {
+      const invitation = await getInvitation(env.DB, userId, inv[1]);
+      return invitation ? html(invitationPage({ locale, env, inv: invitation, inviterName: actor.name || actor.email })) : notFound();
+    }
+    if (rest === "delete") {
+      const detail = await getUserDetail(env.DB, userId);
+      if (!detail) return notFound();
+      if (isGet) return html(deleteConfirmPage({ locale, env, user: detail.user, memberships: detail.memberships.length }));
+      if (method === "POST") {
+        await deleteUser(env.DB, userId, actor.email);
+        return redirect("/users?done=deleted");
+      }
+    }
+    const appAction = rest.match(/^apps\/([a-z0-9-]{1,63})\/(role|remove)$/);
+    if (appAction && method === "POST") {
+      const [, slug, action] = appAction;
+      if (action === "remove") {
+        const result = await removeMembership(env.DB, userId, slug, actor.email);
+        return result === "removed" ? redirect(`/users/${userId}?done=removed`) : notFound();
+      }
+      const form = await readForm(request);
+      if (!form) return html(t(locale, "http.tooLarge"), 413);
+      const result = await changeRole(env.DB, userId, slug, String(form.get("role") ?? ""), actor.email);
+      if (result === "not-member") return notFound();
+      if (result === "no-role") {
+        const detail = await getUserDetail(env.DB, userId);
+        return html(userPage({ locale, env, detail, error: "user.error.role" }), 400);
+      }
+      return redirect(`/users/${userId}${result === "changed" ? "?done=role" : ""}`);
+    }
+    return notFound();
+  }
+
+  if (pathname === "/audit" && isGet) {
+    const filters = readAuditFilters(url.searchParams);
+    const [entries, apps] = await Promise.all([listAudit(env.DB, filters), listApps(env.DB)]);
+    return html(auditPage({ locale, env, entries, filters, apps }));
+  }
+
   if (pathname === "/users" && isGet) {
     const filters = readFilters(url.searchParams);
     const [users, apps, total] = await Promise.all([
@@ -111,7 +202,7 @@ export async function handle(request, env, actor) {
       listApps(env.DB),
       env.DB.prepare("SELECT count(*) AS n FROM users").first("n"),
     ]);
-    return html(usersPage({ locale, env, users, filters, apps, total }));
+    return html(usersPage({ locale, env, users, filters, apps, total, done: url.searchParams.get("done") }));
   }
 
   return html(t(locale, "http.notFound"), 404);

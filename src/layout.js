@@ -36,7 +36,7 @@ export function redirect(location, extraHeaders = {}) {
 export function document({ locale, title, body }) {
   return `<!doctype html>
 <html lang="${locale}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${escapeHtml(title)}</title><link rel="stylesheet" href="/style.css"></head>
+<title>${escapeHtml(title)}</title><link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script></head>
 <body>${body}</body></html>`;
 }
 
@@ -50,6 +50,7 @@ const NAV = [
   ["/", "nav.overview"],
   ["/apps", "nav.apps"],
   ["/users", "nav.users"],
+  ["/audit", "nav.audit"],
 ];
 
 // Cloudflare Access logout: ends the session in every Access app at once (no per-app logout).

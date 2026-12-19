@@ -4,6 +4,34 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+## [0.3.0] – 2026-12-19
+
+### Added
+- **Invite a user** (`/users/invite`): email, name, language, app, role. Creates the user (`invited`) with
+  the role, or adds an existing user to another app without changing their details. A user who already
+  has a role in the app gives 409.
+- **Ready invitation message** (`/users/<id>/invitation/<app>`) in the invitee's language (decision A):
+  subject and text with **Copy** and **Open in email** (`mailto:`). Warns when the app is not linked to
+  Cloudflare Access yet.
+- **User page** (`/users/<id>`): details, apps with role change and *Remove from app*, history,
+  link to the invitation while the user is invited.
+- **Delete a user** (`/users/<id>/delete`, confirmation first, D5): user, memberships and group
+  memberships are deleted; audit entries stay with the email replaced by `deleted-user-<id>`.
+- **Audit log** (`/audit`): newest first, filters by app and event, 100 entries per page.
+  The overview shows the five latest changes.
+- Audit events `user.invited`, `membership.added`, `membership.changed` (from → to),
+  `membership.removed`, `user.deleted`, each written in the same D1 batch as the change.
+
+### Security
+- CSP now allows `script-src 'self'` for one small script (`/app.js`, the copy button); still no inline scripts.
+- Audit details never contain email addresses (entries link to users by id).
+- 23 new tests, including the denied and CSRF cases for every new route. Break-tested: invitation audit
+  entry, anonymisation of actor and details, CSP, duplicate membership, no-op role change.
+
+### Not yet
+- Memberships do not control access to the apps until the Access sync (next PR); the invitation page warns about it.
+- App admins (SPEC §2) and the *last admin* rule (D2) come with the app-admin PR; until then only owners can act.
+
 ## [0.2.0] – 2026-12-19
 
 ### Added

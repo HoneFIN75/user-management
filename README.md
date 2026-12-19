@@ -20,22 +20,28 @@ Central management of users, roles and groups for the apps on the Cloudflare acc
 - [CHANGELOG.md](CHANGELOG.md): change log
 - [CLAUDE.md](CLAUDE.md): instructions for the AI assistant
 
-## Current state (0.2.0)
+## Current state (0.3.0)
 
-Sign-in through Cloudflare Access, owner check, apps (register, list, detail), users list with
-search and filters, sign-out link, language switch. Invitations, role changes and the audit-log view
-come next (SPEC §13 step 3, second half); Access sync after that.
+Sign-in through Cloudflare Access, owner check, apps, users, invitations with a ready message,
+role changes, removal, user deletion (D5), audit log. Next: Access sync (SPEC §13 step 4).
 
 | Route | Who | Description |
 |---|---|---|
-| `/` | owner | Overview: number of apps and users |
+| `/` | owner | Overview: number of apps and users, latest changes |
 | `/apps` | owner | Apps list; `POST` registers an app (identifier, name) |
 | `/apps/<slug>` | owner | App detail: users, roles, Access status |
 | `/users` | owner | Users list; `?q=`, `?status=active\|invited\|expired\|disabled`, `?app=<slug>` |
+| `/users/invite` | owner | Invite form (`?app=`, `?email=`, `?name=` prefill); `POST` invites |
+| `/users/<id>` | owner | User page: apps and roles, history |
+| `/users/<id>/invitation/<slug>` | owner | Ready invitation message (copy / open in email) |
+| `POST /users/<id>/apps/<slug>/role` | owner | Change role (`role=viewer\|editor\|admin`) |
+| `POST /users/<id>/apps/<slug>/remove` | owner | Remove from the app |
+| `/users/<id>/delete` | owner | Confirmation; `POST` deletes permanently (D5) |
+| `/audit` | owner | Audit log; `?app=`, `?action=`, `?before=<id>` |
 | `/cdn-cgi/access/logout` | anyone | Cloudflare Access sign-out (all Access apps at once) |
 | `?lang=fi\|en` on any page | owner | Sets the language and returns to the same page |
 | `/health` | anyone past Access | `{"status":"ok"}` |
-| `/style.css` | anyone past Access | Rikman Base tokens and components as CSS |
+| `/style.css`, `/app.js` | anyone past Access | Rikman Base CSS; copy-button script |
 | anything else | owner: 404, others: 403 | |
 
 ## Authorisation

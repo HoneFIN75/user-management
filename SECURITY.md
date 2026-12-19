@@ -2,7 +2,7 @@
 
 Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap · ➖ not yet applicable.
 
-## Review 2026-12-19 (version 0.2.0)
+## Review 2026-12-19 (version 0.3.0)
 
 | # | Area | Requirement | Implementation | Test | Status |
 |---|---|---|---|---|---|
@@ -10,7 +10,7 @@ Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap 
 | 2 | Access audience | Token must belong to this Access application | `ACCESS_AUD` required and compared; missing → fail closed | 3 audience tests | ✅ |
 | 3 | Authorisation | Only owners until app admins exist; checked on every request | `isOwner()` from `OWNER_EMAILS`, before routing | 403 / 404 tests (break-tested) | ✅ |
 | 4 | Route discovery | Non-owners cannot probe which paths exist | 403 before routing | unknown-path test | ✅ |
-| 5 | XSS | All data and translated text escaped; CSP | `escapeHtml()`; CSP `default-src 'none'` | – | ✅ |
+| 5 | XSS | All data and translated text escaped; CSP | `escapeHtml()`; CSP `default-src 'none'; script-src 'self'` (only `/app.js`, no inline scripts) | escaping tests; CSP test (break-tested) | ✅ |
 | 6 | Security headers | Same baseline as the template | `SECURITY_HEADERS` on every response incl. 401/500 | 401 test checks CSP | ✅ |
 | 7 | Data integrity | Lowercase unique emails, valid statuses/locales | CHECK and UNIQUE constraints in migration 0001 | lowercase test | ✅ |
 | 8 | Data location | EU | D1 `jurisdiction: eu` | – | ✅ |
@@ -19,8 +19,11 @@ Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap 
 | 11 | Dependencies / supply chain | Same as template | `npm audit` in CI, Dependabot, SHA-pinned actions, `allowScripts` | CI | ✅ |
 | 12 | CSRF | POST only from same origin | `isSameOrigin()`: Origin must match; `Origin: null` only with `Sec-Fetch-Site: same-origin` | 4 rejected + 1 accepted case (break-tested) | ✅ |
 | 14 | Access in front of the Worker | Production and previews behind Cloudflare Access | Access app `user-management` (destination: the Worker), group *Ylläpitäjät*, OTP or passkey, 24 h session | verified in browser | ✅ |
-| 13 | Audit log | Every change logged in the same request | App registration writes `app.registered` in the same atomic batch | audit test (break-tested) | ✅ |
+| 13 | Audit log | Every change logged in the same request | Every write (`app.registered`, `user.invited`, `membership.added/changed/removed`, `user.deleted`) is in the same atomic D1 batch as the change; details hold no emails | audit tests (break-tested) | ✅ |
 | 15 | Input validation | Server-side checks, size limit | Body ≤ 8 KB (413); identifier = Worker-name pattern; name one line, 1–100 chars; unknown filter values ignored; search with `instr()` (no LIKE patterns) | validation, 413 and filter tests (break-tested) | ✅ |
+| 17 | Personal data deletion (D5) | Hard delete; audit anonymised | User, memberships, group memberships deleted; email in audit actor/details replaced by `deleted-user-<id>`; one batch | deletion test (break-tested) | ✅ |
+| 18 | Access sync | Access and the database never disagree | Not yet: apps are not linked to Access groups, so memberships do not grant access yet; invitation page warns | – | ⚠️ (next PR) |
+| 19 | App admins and last-admin rule (D2) | App admins limited to their apps; last admin cannot be removed | Not yet: only owners can act, and the owner may override D2 anyway | – | ➖ (app-admin PR) |
 | 16 | Sign-out | Users can end their session | Link to `/cdn-cgi/access/logout`; ends the session in all Access apps (Cloudflare has no per-app logout) | link test (break-tested) | ✅ |
 
 ### Finding 0.1.1: preview URLs get no ctx.access
