@@ -32,7 +32,8 @@ export function validateInvite(form) {
   if (name === null || name.length < 1 || name.length > 100) errors.name = "invite.error.name";
   if (!isSupported(values.locale)) errors.locale = "invite.error.locale";
   if (!isValidSlug(values.app)) errors.app = "invite.error.app";
-  if (!/^[a-z][a-z0-9-]{0,39}$/.test(values.role)) errors.role = "invite.error.role";
+  // Role keys: the defaults and approved app roles such as `admin_read` (letters, digits, - and _).
+  if (!/^[a-z][a-z0-9_-]{0,39}$/.test(values.role)) errors.role = "invite.error.role";
   return { values, errors };
 }
 
@@ -86,7 +87,27 @@ export async function inviteUser(env, db, v, actorEmail, scope = { owner: true }
   return { result: "invited", userId: created };
 }
 
-export function inviteFormPage({ locale, env, apps, values = {}, errors = {}, formError }) {
+/**
+ * The approved roles of their own that the given apps have (beyond viewer / editor / admin), for the invite
+ * form: [{ slug, key, name_fi, name_en }] in app and creation order.
+ */
+export async function appRoles(db, apps) {
+  const slugs = apps.map((a) => a.slug);
+  if (!slugs.length) return [];
+  const { results } = await db.prepare(
+    `SELECT a.slug, r.key, r.name_fi, r.name_en FROM roles r JOIN apps a ON a.id = r.app_id
+      WHERE r.status = 'approved' AND r.is_default = 0 AND a.slug IN (SELECT value FROM json_each(?))
+      ORDER BY a.name COLLATE NOCASE, r.id`,
+  ).bind(JSON.stringify(slugs)).all();
+  return results;
+}
+
+/**
+ * The invite form. `roles`: the apps' own approved roles (appRoles()), listed under their app after the three
+ * default roles; each carries data-app so /app.js can show only the chosen app's roles. Without JavaScript
+ * every role is listed, and the server refuses a role the chosen app does not have.
+ */
+export function inviteFormPage({ locale, env, apps, roles: appOwn = [], values = {}, errors = {}, formError }) {
   const s = tr(locale);
   const v = { email: "", name: "", locale: "fi", app: "", role: "viewer", ...values };
   const described = (id, hint) => {
@@ -94,16 +115,23 @@ export function inviteFormPage({ locale, env, apps, values = {}, errors = {}, fo
     return `${errors[id] ? ' aria-invalid="true"' : ""}${ids ? ` aria-describedby="${ids}"` : ""}`;
   };
   const err = (id) => (errors[id] ? `<p class="error" id="${id}-error">${s(errors[id])}</p>` : "");
-  const opt = (value, label, current) =>
-    `<option value="${escapeHtml(value)}"${value === current ? " selected" : ""}>${label}</option>`;
+  const opt = (value, label, current, extra = "") =>
+    `<option value="${escapeHtml(value)}"${extra}${value === current ? " selected" : ""}>${label}</option>`;
   const roles = ["viewer", "editor", "admin"];
+  const roleName = (r) => escapeHtml(locale === "en" ? r.name_en : r.name_fi);
+  const own = apps.filter((a) => appOwn.some((r) => r.slug === a.slug)).map((a) =>
+    `<optgroup label="${escapeHtml(t(locale, "invite.field.appRoles", { app: a.name }))}" data-app="${escapeHtml(a.slug)}">${appOwn.filter((r) => r.slug === a.slug)
+      .map((r) => opt(r.key, roleName(r), v.app === a.slug ? v.role : null, ` data-app="${escapeHtml(a.slug)}"`)).join("")}</optgroup>`).join("");
+  const roleOptions = own
+    ? `<optgroup label="${escapeHtml(t(locale, "invite.field.defaultRoles"))}">${roles.map((r) => opt(r, s(`roles.${r}`), v.role)).join("")}</optgroup>${own}`
+    : roles.map((r) => opt(r, s(`roles.${r}`), v.role)).join("");
   const form = apps.length
     ? `<form method="post" action="/users/invite" class="card form">
 <div class="field"><label for="email">${s("invite.field.email")}</label><input id="email" name="email" type="email" required maxlength="254" autocomplete="off" value="${escapeHtml(v.email)}"${described("email")}>${err("email")}</div>
 <div class="field"><label for="name">${s("invite.field.name")}</label><input id="name" name="name" required maxlength="100" value="${escapeHtml(v.name)}"${described("name")}>${err("name")}</div>
 <div class="field"><label for="locale">${s("invite.field.locale")}</label><p class="hint" id="locale-hint">${s("invite.field.localeHint")}</p><select id="locale" name="locale"${described("locale", true)}>${opt("fi", "Suomi", v.locale)}${opt("en", "English", v.locale)}</select>${err("locale")}</div>
 <div class="field"><label for="app">${s("invite.field.app")}</label><select id="app" name="app" required${described("app")}>${apps.map((a) => opt(a.slug, escapeHtml(a.name), v.app)).join("")}</select>${err("app")}</div>
-<div class="field"><label for="role">${s("invite.field.role")}</label><select id="role" name="role"${described("role")}>${roles.map((r) => opt(r, s(`roles.${r}`), v.role)).join("")}</select>${err("role")}</div>
+<div class="field"><label for="role">${s("invite.field.role")}</label><select id="role" name="role"${described("role")}>${roleOptions}</select>${err("role")}</div>
 <button type="submit">${s("invite.submit")}</button></form>`
     : `<p class="empty">${s("invite.noApps")} <a href="/apps">${s("apps.register.title")}</a></p>`;
   return shell({

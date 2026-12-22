@@ -5,7 +5,7 @@ import { scopeParam } from "./scope.js";
 import { formatDateTime, t } from "./i18n.js";
 import { escapeHtml, shell, tr } from "./layout.js";
 
-export const ACTIONS = ["app.registered", "app.access_linked", "access.sync_failed", "user.invited", "membership.added", "membership.changed", "membership.removed", "user.deleted"];
+export const ACTIONS = ["app.registered", "app.access_linked", "access.sync_failed", "user.invited", "membership.added", "membership.changed", "membership.removed", "user.deleted", "role.approved"];
 const PAGE_SIZE = 100;
 
 export function readAuditFilters(searchParams) {

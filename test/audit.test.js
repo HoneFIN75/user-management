@@ -40,6 +40,19 @@ describe("audit log view (owner)", () => {
 });
 
 describe("copy button script", () => {
+  it("an approved role reads as words, not as its code", async () => {
+    await env.DB.prepare("INSERT INTO audit_log (actor, action, target_type, target_id, app_id, details) SELECT ?, 'role.approved', 'role', 1, id, '{}' FROM apps WHERE slug = 'audit-a'").bind(owner.email).run();
+    const html = await (await handle(get("/audit"), env, owner)).text();
+    expect(html).toContain("Rooli hyväksyttiin");
+  });
+
+  it("the invite form's role list follows the chosen app, and a hidden role falls back to Viewer", async () => {
+    const js = await (await SELF.fetch("https://example.com/app.js")).text();
+    expect(js).toContain('if (event.target.id === "app") showAppRoles();');
+    expect(js).toContain('group.dataset.app === app.value');
+    expect(js).toContain('chosen.parentElement.disabled)) role.value = "viewer";');
+  });
+
   it("is served from our own origin and allowed by the CSP without inline scripts", async () => {
     const res = await SELF.fetch("https://example.com/app.js");
     expect(res.status).toBe(200);

@@ -153,5 +153,8 @@
   "invite.error.notYourApp": "Voit kutsua käyttäjiä vain sovelluksiin, joissa olet ylläpitäjä.",
   "invite.error.selfApp": "Käyttäjähallintaan ei kutsuta erikseen: sovellusten ylläpitäjät pääsevät tänne automaattisesti.",
   "user.error.lastAdmin": "Sovelluksen viimeistä ylläpitäjää ei voi poistaa eikä vaihtaa toiseen rooliin. Lisää ensin toinen ylläpitäjä.",
-  "access.ownerOnly": "Accessiin kytkemisestä päättää omistaja."
+  "access.ownerOnly": "Accessiin kytkemisestä päättää omistaja.",
+  "invite.field.defaultRoles": "Perusroolit",
+  "invite.field.appRoles": "Sovelluksen {app} omat roolit",
+  "audit.action.role.approved": "Rooli hyväksyttiin"
 }
