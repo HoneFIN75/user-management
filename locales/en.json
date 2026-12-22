@@ -153,5 +153,8 @@
   "invite.error.notYourApp": "You can only invite users to apps where you are an administrator.",
   "invite.error.selfApp": "Nobody is invited to user management itself: app administrators get access automatically.",
   "user.error.lastAdmin": "The last administrator of an app cannot be removed or given another role. Add another administrator first.",
-  "access.ownerOnly": "Linking to Access is decided by the owner."
+  "access.ownerOnly": "Linking to Access is decided by the owner.",
+  "invite.field.defaultRoles": "Default roles",
+  "invite.field.appRoles": "Roles of {app}",
+  "audit.action.role.approved": "Role approved"
 }

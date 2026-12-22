@@ -27,6 +27,7 @@ Reviewed for every significant change. Status: ✅ in place · ⚠️ known gap 
 | 19 | App admins and last-admin rule (D2) | App admins limited to their apps; last admin cannot be removed | Scope checks; `isLastAdmin()` for non-owners (owner overrides); group `app:user-management` = owners + app admins, synced | app-admin tests (break-tested) | ✅ |
 | 21 | API for other apps | Only via service binding; an app sees only its own roles | `AccessApi` entrypoint, app from `ctx.props.app` (set in the caller's deploy config), argument ignored, fail closed without props; no data for unknown/disabled/role-less users | 9 tests (break-tested) | ✅ |
 | 16 | Sign-out | Users can end their session | Link to `/cdn-cgi/access/logout`; ends the session in all Access apps (Cloudflare has no per-app logout) | link test (break-tested) | ✅ |
+| 22 | Invite into an app's own role | Only an approved role of the chosen app can be given | The form lists the apps' approved roles of their own; the server looks the key up among the chosen app's approved roles (`no-role`, 400, nothing written) whatever the form sent, so a role of another app or a pending one is refused; key pattern `^[a-z][a-z0-9_-]{0,39}$`; script only filters the list (`/app.js`, CSP `script-src 'self'`) | `test/invite.test.js` | ✅ |
 
 ### Finding 0.1.1: preview URLs get no ctx.access
 

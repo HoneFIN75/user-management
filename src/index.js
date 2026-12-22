@@ -15,7 +15,7 @@ import { countUsers, listUsers, readFilters, usersPage } from "./users.js";
 import { auditPage, auditTable, listAudit, readAuditFilters } from "./audit.js";
 import { AccessSyncError, linkApp, ownerEmails } from "./access-sync.js";
 import { auditStmt, parseId } from "./db.js";
-import { getInvitation, invitationPage, inviteFormPage, inviteUser, validateInvite } from "./invite.js";
+import { appRoles, getInvitation, invitationPage, inviteFormPage, inviteUser, validateInvite } from "./invite.js";
 import { APP_JS } from "./script.js";
 import { changeRole, deleteConfirmPage, deleteUser, getUserDetail, removeMembership, userPage } from "./user-detail.js";
 
@@ -89,8 +89,9 @@ async function postInvite(request, env, actor, locale, apps, scope) {
   const form = await readForm(request);
   if (!form) return html(t(locale, "http.tooLarge"), 413);
   const { values, errors } = validateInvite(form);
+  const roles = await appRoles(env.DB, apps);
   const render = (status, formError) =>
-    html(inviteFormPage({ locale, env, apps, values, errors, formError }), status);
+    html(inviteFormPage({ locale, env, apps, roles, values, errors, formError }), status);
   if (Object.keys(errors).length) return render(400);
   let result, userId;
   try {
@@ -194,7 +195,7 @@ export async function handle(request, env, actor) {
     if (isGet) {
       const q = url.searchParams;
       const values = { app: q.get("app") ?? "", email: q.get("email") ?? "", name: q.get("name") ?? "" };
-      return html(inviteFormPage({ locale, env, apps, values }));
+      return html(inviteFormPage({ locale, env, apps, roles: await appRoles(env.DB, apps), values }));
     }
     if (method === "POST") return postInvite(request, env, actor, locale, apps, scope);
   }

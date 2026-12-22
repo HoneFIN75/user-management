@@ -107,6 +107,44 @@ describe("invite a user (owner)", () => {
   });
 });
 
+describe("an app's own approved roles in the invite form", () => {
+  const addRole = (slug, key, status = "approved") => env.DB.prepare(
+    `INSERT INTO roles (app_id, key, name_fi, name_en, description_fi, description_en, status)
+     SELECT id, ?, ?, ?, 'x', 'x', ? FROM apps WHERE slug = ?`,
+  ).bind(key, `${key} fi`, `${key} en`, status, slug).run();
+  beforeAll(async () => {
+    await addRole("invite-app", "admin_read");
+    await addRole("invite-app", "waiting_role", "pending");
+    await addRole("second-app", "second_only");
+  });
+
+  it("lists them under their app after the default roles; pending roles stay out", async () => {
+    const page = await (await handle(get("/users/invite"), env, owner)).text();
+    expect(page).toContain('<optgroup label="Perusroolit"><option value="viewer" selected>Katselija</option><option value="editor">Muokkaaja</option><option value="admin">Ylläpitäjä</option></optgroup>');
+    expect(page).toContain('<optgroup label="Sovelluksen Invite app omat roolit" data-app="invite-app"><option value="admin_read" data-app="invite-app">admin_read fi</option></optgroup>');
+    expect(page).toContain('<option value="second_only" data-app="second-app">second_only fi</option>');
+    expect(page).not.toContain("waiting_role");
+  });
+
+  it("invites straight into an app's own role; a role of another app or a pending one is refused", async () => {
+    const res = await invite({ email: "reader@example.org", name: "Reader", app: "invite-app", role: "admin_read" });
+    expect(res.status).toBe(303);
+    const user = await userByEmail("reader@example.org");
+    expect(await membership(user.id, "invite-app")).toBe("admin_read");
+    for (const role of ["second_only", "waiting_role"]) {
+      const r = await invite({ email: `no-${role}@example.org`, name: "X", app: "invite-app", role });
+      expect(r.status, role).toBe(400);
+      expect(await r.text()).toContain("Valitse sovelluksen hyväksytty rooli.");
+      expect(await userByEmail(`no-${role}@example.org`)).toBeNull();
+    }
+  });
+
+  it("a refused form keeps the chosen own role", async () => {
+    const page = await (await invite({ email: "bad", name: "X", app: "invite-app", role: "admin_read" })).text();
+    expect(page).toContain('<option value="admin_read" data-app="invite-app" selected>');
+  });
+});
+
 describe("authorisation (SPEC §2)", () => {
   it("a non-owner cannot open the form or invite (403, nothing written)", async () => {
     expect((await handle(get("/users/invite"), env, stranger)).status).toBe(403);

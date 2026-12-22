@@ -4,6 +4,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), versioning: [S
 
 ## [Unreleased]
 
+### Added
+- The invite form lists an app's own approved roles (e.g. Pistepörssi's *Ylläpitäjä (luku)*, `admin_read`)
+  under the app after the three default roles, so a user can be invited straight into such a role. With
+  JavaScript the list shows only the chosen app's roles (`/app.js`); the server refuses a role the app does
+  not have, or one still pending. Role keys may contain `_`.
+- The audit log names `role.approved` in words (*Rooli hyväksyttiin* / *Role approved*).
+
 ## [0.6.0] – 2026-12-19
 
 ### Added

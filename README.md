@@ -33,10 +33,10 @@ API for other apps (`AccessApi.getAccess`, service binding). Next: cf-test as th
 | `/apps/<slug>` | owner | App detail: users, roles, Access status |
 | `POST /apps/<slug>/access` | owner | Link the app to Cloudflare Access (creates the group `app:<slug>`) |
 | `/users` | owner | Users list; `?q=`, `?status=active\|invited\|expired\|disabled`, `?app=<slug>` |
-| `/users/invite` | owner | Invite form (`?app=`, `?email=`, `?name=` prefill); `POST` invites |
+| `/users/invite` | owner | Invite form (`?app=`, `?email=`, `?name=` prefill; roles: the defaults and the chosen app's own approved roles); `POST` invites |
 | `/users/<id>` | owner | User page: apps and roles, history |
 | `/users/<id>/invitation/<slug>` | owner | Ready invitation message (copy / open in email) |
-| `POST /users/<id>/apps/<slug>/role` | owner | Change role (`role=viewer\|editor\|admin`) |
+| `POST /users/<id>/apps/<slug>/role` | owner | Change role (`role=viewer\|editor\|admin` or an approved role of the app) |
 | `POST /users/<id>/apps/<slug>/remove` | owner | Remove from the app |
 | `/users/<id>/delete` | owner | Confirmation; `POST` deletes permanently (D5) |
 | `/audit` | owner | Audit log; `?app=`, `?action=`, `?before=<id>` |
